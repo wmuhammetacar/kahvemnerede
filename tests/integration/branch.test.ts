@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { findBranchBySlug, findBranchById, getBusinessBranches } from "@/lib/branch";
+import { assertTestDatabase } from "../../scripts/test-db-guard";
+
+assertTestDatabase();
 
 const prisma = new PrismaClient();
 

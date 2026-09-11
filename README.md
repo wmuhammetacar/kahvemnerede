@@ -135,11 +135,17 @@ curl http://localhost:3080/api/health
 ## Test
 
 ```bash
-pnpm test          # Unit tests
-pnpm test:e2e      # E2E: yalnızca doğrulanmış test veritabanında
-pnpm lint          # ESLint
-pnpm typecheck     # TypeScript
+pnpm test              # Birim testleri (mock'lu, veritabanı gerekmez)
+pnpm test:integration  # Gerçek test DB'si: TEST_DATABASE_URL ile *_test şart
+pnpm test:ui           # İzole, veritabanısız arayüz testleri (önizleme sunucusunu kendi başlatır)
+pnpm test:e2e          # İzole uçtan uca: docker test DB + seed + build + Playwright
+pnpm lint              # ESLint
+pnpm typecheck         # TypeScript
 ```
+
+`test:integration` ve `test:e2e` yalnızca `_test` içeren bir veritabanına bağlanır;
+`scripts/test-db-guard.ts` üretim URL'lerini reddeder. `pnpm test` hiçbir zaman
+veritabanına yazmaz.
 
 ## Pilot Dokümantasyon
 
