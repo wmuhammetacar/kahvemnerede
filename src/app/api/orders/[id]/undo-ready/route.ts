@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { eventBus } from "@/lib/events";
@@ -43,7 +44,6 @@ export async function PATCH(
         status: updated.status,
         createdAt: updated.createdAt.toISOString(),
         readyAt: null,
-        items: updated.items,
       },
     }));
 
@@ -67,6 +67,6 @@ export async function PATCH(
     if (e instanceof Error && e.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }

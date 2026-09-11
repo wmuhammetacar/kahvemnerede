@@ -12,9 +12,8 @@ const customerNameSchema = z.string().max(200, "Ad soyad çok uzun.").transform(
 });
 
 export const orderCreateSchema = z.object({
-  items: z.array(z.object({ productId: z.string().min(1).max(50), quantity: z.number().int().min(1).max(99) }).strict()).max(30).optional(),
   customerName: customerNameSchema,
-});
+}).strict();
 
 export const trackSchema = z.object({
   customerName: customerNameSchema,

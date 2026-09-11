@@ -22,8 +22,9 @@ export async function logAudit(entry: AuditLogEntry): Promise<void> {
         metadata: entry.metadata || undefined,
       },
     });
-  } catch {
-    // Audit log failure should not block the operation
+  } catch (error) {
+    // Audit log failure should not block the operation, but must stay visible.
+    console.error(`[audit] failed to record ${entry.action}`, error);
   }
 }
 

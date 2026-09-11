@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { createBranchSlug, getBusinessBranches } from "@/lib/branch";
+import { readJson, securityError } from "@/lib/security";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -46,7 +48,7 @@ export async function GET(request: NextRequest) {
     if (e instanceof Error && e.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }
 
@@ -75,7 +77,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const body = await readJson(request);
     const parsed = createBranchSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -111,12 +113,14 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ branch }, { status: 201 });
   } catch (e) {
+    const securityResponse = securityError(e);
+    if (securityResponse) return securityResponse;
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return NextResponse.json({ error: "Bu şube adresi zaten kullanılıyor. Farklı bir slug seçin." }, { status: 409 });
     }
     if (e instanceof Error && e.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }

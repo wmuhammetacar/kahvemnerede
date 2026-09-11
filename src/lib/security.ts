@@ -5,8 +5,11 @@ import { prisma } from "./prisma";
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin || request.headers.get("sec-fetch-site") === "cross-site") return false;
+  const configured = process.env.APP_ORIGIN;
+  // Production must declare its public origin; never trust the request URL behind a proxy.
+  if (!configured && process.env.NODE_ENV === "production") return false;
   try {
-    return origin === new URL(process.env.APP_ORIGIN || request.url).origin;
+    return origin === new URL(configured || request.url).origin;
   } catch {
     return false;
   }
@@ -90,6 +93,24 @@ export async function consumePublicLookupBudget(ip: string, branchSlug: string) 
       );
     }
   }
+}
+
+// Public signage reads are polled every few seconds, so the budget is generous
+// while still bounding per-IP enumeration and abuse.
+export async function consumePublicReadBudget(ip: string) {
+  const seconds = 60;
+  const limit = 300;
+  const window = Math.floor(Date.now() / (seconds * 1000));
+  const attempt = await prisma.loginAttempt.upsert({
+    where: { key: `read:global:${ip}:${window}` },
+    create: {
+      key: `read:global:${ip}:${window}`,
+      count: 1,
+      expiresAt: new Date((window + 1) * seconds * 1000),
+    },
+    update: { count: { increment: 1 } },
+  });
+  if (attempt.count > limit) throw new RequestError(429, "Çok fazla istek. Lütfen kısa süre sonra tekrar deneyin.");
 }
 
 // Atomic shared counters: no process-local limit or spoofable forwarding header.

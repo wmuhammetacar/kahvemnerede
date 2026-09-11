@@ -6,11 +6,10 @@ import { useSSE } from "@/lib/hooks/use-sse";
 import { PublicBranding } from "@/components/public-branding";
 import { ConnectionDot } from "@/components/connection-dot";
 import { CoffeeClock, CoffeeFooter, CoffeeIcon } from "@/components/coffee-details";
-import { formatDisplayName } from "@/lib/customer-name";
 
 interface ReadyOrder {
   id: string;
-  customerName: string;
+  displayName: string;
   createdAt: string;
 }
 
@@ -56,15 +55,15 @@ function BranchDisplay({ slug }: { slug: string }) {
                 !!o &&
                 typeof o === "object" &&
                 typeof o.id === "string" &&
-                typeof o.customerName === "string" &&
+                typeof o.displayName === "string" &&
                 typeof o.createdAt === "string" &&
                 (!o.status || o.status === "READY")
             )
-            .map((o) => ({ id: o.id, customerName: o.customerName, createdAt: o.createdAt }))
+            .map((o) => ({ id: o.id, displayName: o.displayName, createdAt: o.createdAt }))
         );
         setLoaded(true);
-      } else if (data.type === "READY_ADDED" && typeof data.id === "string" && typeof data.customerName === "string" && typeof data.createdAt === "string") {
-        const order = { id: data.id, customerName: data.customerName, createdAt: data.createdAt };
+      } else if (data.type === "READY_ADDED" && typeof data.id === "string" && typeof data.displayName === "string" && typeof data.createdAt === "string") {
+        const order = { id: data.id, displayName: data.displayName, createdAt: data.createdAt };
         setOrders((prev) =>
           prev.some((o) => o.id === order.id)
             ? prev
@@ -109,7 +108,7 @@ function BranchDisplay({ slug }: { slug: string }) {
           <div className="display-grid" data-count={orders.length}>
             {orders.map((order) => (
               <div key={order.id} className="display-tile">
-                <div className="display-tile-name">{formatDisplayName(order.customerName)}</div>
+                <div className="display-tile-name">{order.displayName}</div>
                 <time className="display-order-time" dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} siparişi</time>
                 <div className="display-tile-label">Hazır</div>
               </div>
@@ -117,7 +116,7 @@ function BranchDisplay({ slug }: { slug: string }) {
           </div>
         )}
         </section>
-        <section className="coffee-display-column" aria-label="Hazırlanan siparişler"><CoffeeIcon kind="clock"/><h2>HAZIRLANIYOR</h2><p>Biraz daha bekleyin.</p>{waitingError ? <p role="status">Siparişler yenilenemedi.</p> : waiting.length === 0 ? <p>Bekleyen sipariş yok.</p> : waiting.map(order => <div className="coffee-waiting-name" key={order.id}><strong>{formatDisplayName(order.customerName)}</strong><time className="display-order-time" dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} siparişi</time></div>)}</section>
+        <section className="coffee-display-column" aria-label="Hazırlanan siparişler"><CoffeeIcon kind="clock"/><h2>HAZIRLANIYOR</h2><p>Biraz daha bekleyin.</p>{waitingError ? <p role="alert">Siparişler yenilenemedi.</p> : waiting.length === 0 ? <p>Bekleyen sipariş yok.</p> : waiting.map(order => <div className="coffee-waiting-name" key={order.id}><strong>{order.displayName}</strong><time className="display-order-time" dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} siparişi</time></div>)}</section>
         </div>
         <div className="coffee-display-art" aria-hidden="true" />
         <CoffeeFooter />

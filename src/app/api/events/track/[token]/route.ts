@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { eventBus } from "@/lib/events";
+import { eventBus, acquireTrackStream, releaseTrackStream } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +19,21 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
+  if (!acquireTrackStream(token)) {
+    return new Response(JSON.stringify({ error: "Çok fazla bağlantı." }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+    });
+  }
+
   const encoder = new TextEncoder();
   let closed = false;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    releaseTrackStream(token);
+  };
 
   const stream = new ReadableStream({
     start(controller) {
@@ -64,12 +77,16 @@ export async function GET(
         closed = true;
         clearInterval(heartbeat);
         unsubscribe();
+        release();
         try {
           controller.close();
         } catch {
           // already closed
         }
       });
+    },
+    cancel() {
+      release();
     },
   });
 

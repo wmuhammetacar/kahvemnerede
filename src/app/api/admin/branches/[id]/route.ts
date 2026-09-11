@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { readJson, securityError } from "@/lib/security";
 import { z } from "zod";
 
 const updateBranchSchema = z.object({
@@ -42,10 +44,10 @@ export async function PATCH(
       );
     }
 
-    const body = await request.json();
+    const body = await readJson(request);
 
     // Slug immutability: reject any attempt to change slug via API.
-    if ("slug" in body && body.slug !== undefined) {
+    if (body && typeof body === "object" && "slug" in body && (body as { slug?: unknown }).slug !== undefined) {
       return NextResponse.json(
         { error: "Branch slug oluşturulduktan sonra değiştirilemez. Yeni şube oluşturun." },
         { status: 409 }
@@ -71,9 +73,11 @@ export async function PATCH(
 
     return NextResponse.json({ branch: updated });
   } catch (e) {
+    const securityResponse = securityError(e);
+    if (securityResponse) return securityResponse;
     if (e instanceof Error && e.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }

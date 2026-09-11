@@ -134,6 +134,23 @@ describe("atomic lifecycle", () => {
     expect(response.status).toBe(409);
   });
 
+  it("rejects oversized order bodies before writing", async () => {
+    const response = await create(new NextRequest("http://localhost/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerName: "Ayşe Yılmaz", pad: "x".repeat(20_000) }),
+    }));
+    expect(response.status).toBe(413);
+    expect(mocks.db.order.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps the raw report SQL column in sync with the Prisma mapping", () => {
+    const schema = readFileSync(new URL("../../prisma/schema.prisma", import.meta.url), "utf8");
+    expect(schema).toMatch(/customerName\s+String\s+@map\("orderNumber"\)/);
+    const query = readFileSync(new URL("../../src/lib/reports-query.ts", import.meta.url), "utf8");
+    expect(query).toContain('o."orderNumber" as customer_name');
+  });
+
   it("migration restricts uniqueness only to active orders and rejects ambiguous URLs", () => {
     const sql = readFileSync(new URL("../../prisma/migrations/20260908120000_backend_release_constraints/migration.sql", import.meta.url), "utf8");
     expect(sql).toContain('ON "Order"("branchId", "orderNumber")\n  WHERE "status" IN (\'WAITING\', \'READY\')');
@@ -167,6 +184,21 @@ describe("tenant and public boundaries", () => {
   it("allows the waiting-name projection without tracking tokens", async () => {
     await publicOrders(request("/api/b/coffee/orders?status=WAITING"), { params: Promise.resolve({ slug: "coffee" }) });
     expect(mocks.db.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { branchId: "own", status: "WAITING" }, select: { id: true, customerName: true, status: true, readyAt: true, createdAt: true } }));
+  });
+
+  it("shortens names in the public projection and never returns the full name", async () => {
+    mocks.db.order.findMany.mockResolvedValue([{ id: "o1", customerName: "İpek Işık", status: "READY", readyAt: null, createdAt: new Date() }]);
+    const response = await publicOrders(request("/api/b/coffee/orders"), { params: Promise.resolve({ slug: "coffee" }) });
+    const body = await response.json();
+    expect(body.orders[0]).toMatchObject({ id: "o1", displayName: "İpek I." });
+    expect(body.orders[0]).not.toHaveProperty("customerName");
+  });
+
+  it("publishes the shortened name to the public display channel", async () => {
+    mocks.db.order.update.mockResolvedValue({ id: "order", customerName: "Mehmet Ali Şahin", status: "READY", createdAt: new Date(), readyAt: new Date() });
+    await ready(request(), params);
+    const event = mocks.publish.mock.calls.find(([channel]) => channel === "display:ready:own");
+    expect(JSON.parse(event![1])).toMatchObject({ type: "READY_ADDED", displayName: "Mehmet Ş." });
   });
 
   it("retires global number lookup without querying orders", async () => {

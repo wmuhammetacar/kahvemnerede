@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { trackSchema } from "@/lib/validations";
 import { findBranchBySlug } from "@/lib/branch";
 import { customerNameKey } from "@/lib/customer-name";
 import {
   consumePublicLookupBudget,
+  readJson,
   securityError,
 } from "@/lib/security";
 
@@ -30,7 +32,7 @@ export async function POST(
       );
     }
 
-    const body = await request.json();
+    const body = await readJson(request);
     const parsed = trackSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -69,6 +71,6 @@ export async function POST(
   } catch (e) {
     const securityResponse = securityError(e);
     if (securityResponse) return securityResponse;
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }

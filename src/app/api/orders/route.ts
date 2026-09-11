@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { orderCreateSchema } from "@/lib/validations";
 import { eventBus } from "@/lib/events";
 import crypto from "crypto";
 import { Prisma } from "@prisma/client";
-import { resolveOrderItems } from "@/lib/coffee-menu";
 import { customerNameKey } from "@/lib/customer-name";
+import { readJson, securityError } from "@/lib/security";
 
 export async function GET(request: NextRequest) {
   try {
@@ -32,14 +33,14 @@ export async function GET(request: NextRequest) {
     if (e instanceof Error && e.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const user = await requireAuth(request);
-    const body = await request.json();
+    const body = await readJson(request);
     const parsed = orderCreateSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -50,9 +51,6 @@ export async function POST(request: NextRequest) {
     }
 
     const { customerName } = parsed.data;
-    let items;
-    try { items = parsed.data.items?.length ? resolveOrderItems(parsed.data.items) : undefined; }
-    catch { return NextResponse.json({ error: "Geçersiz ürün veya adet" }, { status: 400 }); }
 
     const trackingToken = crypto.randomBytes(32).toString("hex");
 
@@ -63,7 +61,6 @@ export async function POST(request: NextRequest) {
         customerNameKey: customerNameKey(customerName),
         trackingToken,
         status: "WAITING",
-        ...(items ? { items: items.map(item => ({ ...item })) } : {}),
       },
     });
 
@@ -74,18 +71,19 @@ export async function POST(request: NextRequest) {
         customerName: order.customerName,
         status: order.status,
         createdAt: order.createdAt.toISOString(),
-        items: order.items,
       },
     }));
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (e) {
+    const securityResponse = securityError(e);
+    if (securityResponse) return securityResponse;
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return NextResponse.json({ error: "Sipariş kaydedilemedi. Tekrar deneyin." }, { status: 409 });
     }
     if (e instanceof Error && e.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }

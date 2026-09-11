@@ -1,7 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 
-type Order = { id: string; customerName: string; status: string; createdAt: string; readyAt?: string };
+type Order = { id: string; customerName: string; displayName: string; status: string; createdAt: string; readyAt?: string };
 const names = ["Ayşe Yılmaz", "Mehmet Ali Şahin", "İpek Işık", "Elif Demir", "Deniz Çelik", "Özge Güneş", "Can Yıldız", "Zeynep Arslan", "Emre Yalçın", "Gökçe Aydın", "Çağrı Öztürk", "Şule Aksoy", "Ali Kaya", "Ece Doğan", "Mert Kılıç", "Selin Koç", "Oğuz Özdemir", "Derya Acar", "Eren Polat", "Seda Yücel"];
+const short = (full: string) => {
+  const parts = full.split(" ");
+  return parts.length < 2 ? full : `${parts[0]} ${parts[parts.length - 1][0]}.`;
+};
 
 async function fixture(page: Page, route: string, orders: Order[] = [], status = "WAITING") {
   const errors: string[] = [];
@@ -14,9 +18,15 @@ async function fixture(page: Page, route: string, orders: Order[] = [], status =
     };
     state.fixtureOffline = false;
     const streams = new Set<EventSource>();
-    const snapshot = (stream: EventSource) => stream.onmessage?.(new MessageEvent("message", {
-      data: JSON.stringify(stream.url.includes("track") ? { customerName: "İpek Işık", status, branchSlug: "ritual" } : { orders }),
-    }));
+    const snapshot = (stream: EventSource) => {
+      const isDisplay = stream.url.includes("display");
+      const payload = isDisplay
+        ? orders.map(({ id, displayName, status, readyAt, createdAt }) => ({ id, displayName, status, readyAt, createdAt }))
+        : orders;
+      stream.onmessage?.(new MessageEvent("message", {
+        data: JSON.stringify(stream.url.includes("track") ? { customerName: "İpek Işık", status, branchSlug: "ritual" } : { orders: payload }),
+      }));
+    };
     state.disconnect = () => {
       state.fixtureOffline = true;
       for (const stream of streams) stream.onerror?.(new Event("error"));
@@ -59,7 +69,11 @@ async function fixture(page: Page, route: string, orders: Order[] = [], status =
         if (path === "/api/orders/summary") return intercepted.fulfill({ json: { total: orders.length, avgPreparationMs: null } });
         if (path === "/api/orders" || path === "/api/b/ritual/orders") {
           const wanted = url.searchParams.get("status");
-          return intercepted.fulfill({ json: { orders: wanted ? orders.filter(order => order.status === wanted) : orders } });
+          const selected = wanted ? orders.filter(order => order.status === wanted) : orders;
+          const payload = path.startsWith("/api/b/")
+            ? selected.map(({ id, displayName, status, readyAt, createdAt }) => ({ id, displayName, status, readyAt, createdAt }))
+            : selected;
+          return intercepted.fulfill({ json: { orders: payload } });
         }
       }
       if (path === "/api/orders" && request.method() === "POST") {
@@ -67,7 +81,7 @@ async function fixture(page: Page, route: string, orders: Order[] = [], status =
         const payload = request.postDataJSON();
         expect(Object.keys(payload)).toEqual(["customerName"]);
         const { customerName } = payload;
-        const order = { id: `created-${orders.length}`, customerName, status: "WAITING", createdAt: new Date().toISOString() };
+        const order = { id: `created-${orders.length}`, customerName, displayName: short(customerName), status: "WAITING", createdAt: new Date().toISOString() };
         orders.push(order);
         return intercepted.fulfill({ status: 201, json: { order } });
       }
@@ -116,7 +130,7 @@ test("cashier enters 20 full names and allows same-name guests using only keyboa
 for (const width of [390, 768, 1366]) {
 test(`30-order cashier keeps entry visible while queues scroll at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: width === 1366 ? 768 : 844 });
-  const orders = Array.from({ length: 30 }, (_, i) => ({ id: `o${i}`, customerName: i === 29 ? "Abdurrahman Muhammed Uzunsoy" : names[i % names.length], status: i < 10 ? "READY" : "WAITING", createdAt: new Date(Date.now() - (i + 1) * 60000).toISOString() }));
+  const orders = Array.from({ length: 30 }, (_, i) => { const name = i === 29 ? "Abdurrahman Muhammed Uzunsoy" : names[i % names.length]; return { id: `o${i}`, customerName: name, displayName: short(name), status: i < 10 ? "READY" : "WAITING", createdAt: new Date(Date.now() - (i + 1) * 60000).toISOString() }; });
   const errors = await fixture(page, "/panel", orders);
   await expect(page.locator(".queue-row")).toHaveCount(30);
   await expect(page.locator(".queue-row--urgent")).not.toHaveCount(0);
@@ -150,7 +164,7 @@ for (const status of ["WAITING", "READY"]) {
 
 test("12 full names including duplicate names fit a 1920 pickup display", async ({ page }, info) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  const orders = Array.from({ length: 12 }, (_, i) => ({ id: `o${i}`, customerName: names[i % 10], status: "READY", createdAt: new Date().toISOString() }));
+  const orders = Array.from({ length: 12 }, (_, i) => ({ id: `o${i}`, customerName: names[i % 10], displayName: short(names[i % 10]), status: "READY", createdAt: new Date().toISOString() }));
   const errors = await fixture(page, "/b/ritual/display", orders);
   await expect(page.locator(".display-tile")).toHaveCount(12);
   await expect(page.locator(".display-tile-name").filter({ hasText: "Ayşe Y." })).toHaveCount(2);

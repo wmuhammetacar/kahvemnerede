@@ -99,7 +99,6 @@ model Order {
   createdAt     DateTime    @default(now())
   readyAt       DateTime?
   completedAt   DateTime?
-  items         Json?
   branch        Branch      @relation(fields: [branchId], references: [id])
 
   // Names are not unique: different guests may share the same full name.

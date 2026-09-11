@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { consumePublicLookupBudget, securityError } from "@/lib/security";
 
@@ -52,6 +53,6 @@ export async function GET(
   } catch (e) {
     const securityResponse = securityError(e);
     if (securityResponse) return securityResponse;
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }

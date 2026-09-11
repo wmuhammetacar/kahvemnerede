@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { eventBus } from "@/lib/events";
+import { formatDisplayName } from "@/lib/customer-name";
 import { Prisma } from "@prisma/client";
 
 export async function PATCH(
@@ -43,7 +45,6 @@ export async function PATCH(
         status: updated.status,
         createdAt: updated.createdAt.toISOString(),
         readyAt: updated.readyAt?.toISOString(),
-        items: updated.items,
       },
     }));
 
@@ -58,7 +59,7 @@ export async function PATCH(
     eventBus.publish(`display:ready:${user.branchId}`, JSON.stringify({
       type: "READY_ADDED",
       id: updated.id,
-      customerName: updated.customerName,
+      displayName: formatDisplayName(updated.customerName),
       createdAt: updated.createdAt.toISOString(),
     }));
 
@@ -70,6 +71,6 @@ export async function PATCH(
     if (e instanceof Error && e.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    return serverError(e);
   }
 }

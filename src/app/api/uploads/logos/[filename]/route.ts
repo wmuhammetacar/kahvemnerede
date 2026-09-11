@@ -2,6 +2,7 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { logoPath } from "@/lib/logos";
 import { prisma } from "@/lib/prisma";
+import { serverError } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
     if (["ENOENT", "ELOOP"].includes((error as NodeJS.ErrnoException).code || "")) {
       return new Response(null, { status: 404 });
     }
-    throw error;
+    return serverError(error);
   }
 }

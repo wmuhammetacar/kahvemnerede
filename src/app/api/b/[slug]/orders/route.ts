@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { findBranchBySlug } from "@/lib/branch";
+import { formatDisplayName } from "@/lib/customer-name";
+import { consumePublicReadBudget, securityError } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +13,12 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "unknown";
+    await consumePublicReadBudget(ip);
 
     const branch = await findBranchBySlug(slug);
     if (!branch) {
@@ -23,8 +32,16 @@ export async function GET(
       orderBy: { createdAt: "asc" },
     });
 
-    return NextResponse.json({ orders });
-  } catch {
-    return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
+    // Public signage never exposes the full name; shorten server-side.
+    return NextResponse.json({
+      orders: orders.map(({ customerName, ...order }) => ({
+        ...order,
+        displayName: formatDisplayName(customerName),
+      })),
+    });
+  } catch (e) {
+    const securityResponse = securityError(e);
+    if (securityResponse) return securityResponse;
+    return serverError(e);
   }
 }

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
@@ -15,8 +15,14 @@ const COOKIE_OPTS = {
   maxAge: SESSION_SECONDS,
 };
 
+// Session tokens are opaque; the stored hash is keyed with SESSION_SECRET so
+// rotating the secret invalidates every existing session. Tests without a
+// configured secret fall back to an unkeyed hash.
 function tokenHash(token: string) {
-  return createHash("sha256").update(token).digest("hex");
+  const secret = process.env.SESSION_SECRET;
+  return secret
+    ? createHmac("sha256", secret).update(token).digest("hex")
+    : createHash("sha256").update(token).digest("hex");
 }
 
 export async function getSessionToken(request?: Request): Promise<string | undefined> {

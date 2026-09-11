@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ $queryRawUnsafe: vi.fn() }));
+const db = vi.hoisted(() => ({ $queryRaw: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 import { escapeCsvField, formatDateRange, localDayRange } from "@/lib/reports";
 import { getDailyDistribution, getHourlyDistribution } from "@/lib/reports-query";
@@ -35,15 +35,17 @@ describe("report calendar boundaries", () => {
   });
 
   it("interprets Prisma timestamps as UTC before SQL timezone conversion", async () => {
-    db.$queryRawUnsafe.mockResolvedValue([]);
+    db.$queryRaw.mockResolvedValue([]);
     const start = new Date("2026-09-07T21:00:00Z");
     const end = new Date("2026-09-08T21:00:00Z");
     await getHourlyDistribution(["branch"], start, end, "Europe/Istanbul");
-    expect(db.$queryRawUnsafe.mock.calls[0][0]).toContain("AT TIME ZONE 'UTC' AT TIME ZONE $4");
-    expect(db.$queryRawUnsafe.mock.calls[0][4]).toBe("Europe/Istanbul");
+    const hourly = db.$queryRaw.mock.calls[0];
+    expect(hourly[0].join("?")).toContain("AT TIME ZONE 'UTC' AT TIME ZONE ?");
+    expect(hourly.slice(1)).toContain("Europe/Istanbul");
     await getDailyDistribution(["branch"], start, end, "Asia/Tokyo");
-    expect(db.$queryRawUnsafe.mock.calls[1][0]).toContain("AT TIME ZONE 'UTC' AT TIME ZONE $1");
-    expect(db.$queryRawUnsafe.mock.calls[1][1]).toBe("Asia/Tokyo");
+    const daily = db.$queryRaw.mock.calls[1];
+    expect(daily[0].join("?")).toContain("AT TIME ZONE 'UTC' AT TIME ZONE ?");
+    expect(daily.slice(1)).toContain("Asia/Tokyo");
   });
 });
 

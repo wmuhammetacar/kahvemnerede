@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { eventBus } from "@/lib/events";
+import { eventBus, acquireOrderStream, releaseOrderStream } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +12,21 @@ export async function GET(request: NextRequest) {
     return new Response("Unauthorized", { status: 401 });
   }
 
+  if (!acquireOrderStream(user.id)) {
+    return new Response(JSON.stringify({ error: "Çok fazla bağlantı." }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+    });
+  }
+
   const encoder = new TextEncoder();
   let closed = false;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    releaseOrderStream(user.id);
+  };
 
   const stream = new ReadableStream({
     start(controller) {
@@ -48,6 +61,7 @@ export async function GET(request: NextRequest) {
       const cleanup = () => {
         clearInterval(heartbeat);
         unsubscribe();
+        release();
       };
 
       request.signal.addEventListener("abort", () => {
@@ -59,6 +73,9 @@ export async function GET(request: NextRequest) {
           // already closed
         }
       });
+    },
+    cancel() {
+      release();
     },
   });
 

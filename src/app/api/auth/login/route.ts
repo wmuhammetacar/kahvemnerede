@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { createSession, destroySession } from "@/lib/auth";
 import { loginSchema } from "@/lib/validations";
 import { verifyPassword } from "@/lib/passwords";
 import { consumeAuthBudget, isSameOrigin, readJson, securityError } from "@/lib/security";
+import { pruneAuthData } from "@/lib/maintenance";
 
 export async function POST(request: NextRequest) {
   try {
@@ -47,14 +49,12 @@ export async function POST(request: NextRequest) {
 
     await destroySession(response, request);
     await createSession(user, response);
+    void pruneAuthData();
 
     return response;
   } catch (error) {
     const failure = securityError(error);
     if (failure) return failure;
-    return NextResponse.json(
-      { error: "Sunucu hatası" },
-      { status: 500 }
-    );
+    return serverError(error);
   }
 }
