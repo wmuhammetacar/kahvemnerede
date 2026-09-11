@@ -82,7 +82,7 @@ export async function getHourlyDistribution(
     WHERE "branchId" = ANY(ARRAY[${Prisma.join(branchIds)}]::text[])
       AND "createdAt" >= (${start}::timestamptz AT TIME ZONE 'UTC')
       AND "createdAt" < (${end}::timestamptz AT TIME ZONE 'UTC')
-    GROUP BY EXTRACT(HOUR FROM "createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone})
+    GROUP BY 1
     ORDER BY hour`;
 
   const hourMap = new Map(result.map((r) => [r.hour, Number(r.count)]));
@@ -112,7 +112,7 @@ export async function getDailyDistribution(
     WHERE "branchId" = ANY(ARRAY[${Prisma.join(branchIds)}]::text[])
       AND "createdAt" >= (${start}::timestamptz AT TIME ZONE 'UTC')
       AND "createdAt" < (${end}::timestamptz AT TIME ZONE 'UTC')
-    GROUP BY TO_CHAR("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}, 'YYYY-MM-DD')
+    GROUP BY 1
     ORDER BY date`;
 
   return result.map((r) => ({

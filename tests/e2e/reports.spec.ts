@@ -74,7 +74,7 @@ test.describe("Admin Reports", () => {
 
     // Today is default
     const todayBtn = page.locator("button", { hasText: "Bugün" });
-    await expect(todayBtn).toHaveClass(/bg-stone-700/);
+    await expect(todayBtn).toHaveAttribute("aria-pressed", "true");
 
     // Switch to 7 days
     await page.locator("button", { hasText: "Son 7 gün" }).click();
@@ -125,7 +125,7 @@ test.describe("Admin Reports", () => {
 
     const csvText = await response.text();
     const lines = csvText.split("\n");
-    expect(lines[0]).toContain("Order Number");
+    expect(lines[0]).toContain("Customer Name");
     expect(lines[0]).toContain("Branch");
     expect(lines[0]).toContain("Preparation Duration");
     expect(lines[0]).toContain("Status");

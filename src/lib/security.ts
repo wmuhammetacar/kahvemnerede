@@ -114,10 +114,13 @@ export async function consumePublicReadBudget(ip: string) {
 }
 
 // Atomic shared counters: no process-local limit or spoofable forwarding header.
+// Limits are env-configurable so an isolated e2e run can log in repeatedly.
 export async function consumeAuthBudget(subject: string, scope = "login") {
+  const globalLimit = Number(process.env.AUTH_GLOBAL_LIMIT ?? 100);
+  const subjectLimit = Number(process.env.AUTH_SUBJECT_LIMIT ?? 10);
   for (const [key, seconds, limit] of [
-    ["global", 60, 100],
-    [createHash("sha256").update(subject.trim().toLowerCase()).digest("hex"), 900, 10],
+    ["global", 60, globalLimit],
+    [createHash("sha256").update(subject.trim().toLowerCase()).digest("hex"), 900, subjectLimit],
   ] as const) {
     const window = Math.floor(Date.now() / (seconds * 1000));
     const attempt = await prisma.loginAttempt.upsert({

@@ -16,6 +16,6 @@ export default defineConfig({
     cwd: process.cwd(),
     url: "http://localhost:3177/login",
     reuseExistingServer: false,
-    env: { DATABASE_URL: process.env.DATABASE_URL!, SESSION_SECRET: "luuq-isolated-test-session-secret-only-107", APP_ORIGIN: "http://localhost:3177", NEXT_PUBLIC_APP_URL: "http://localhost:3177" },
+    env: { DATABASE_URL: process.env.DATABASE_URL!, SESSION_SECRET: "luuq-isolated-test-session-secret-only-107", APP_ORIGIN: "http://localhost:3177", NEXT_PUBLIC_APP_URL: "http://localhost:3177", UPLOAD_DIR: "/tmp/opencode/luuq-e2e-uploads", AUTH_SUBJECT_LIMIT: "1000", AUTH_GLOBAL_LIMIT: "100000" },
   },
 });
