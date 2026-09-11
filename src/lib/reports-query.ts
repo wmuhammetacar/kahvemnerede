@@ -193,7 +193,7 @@ export async function getExportData(
 
   const result = await prisma.$queryRawUnsafe<
     Array<{
-      order_number: string;
+      customer_name: string;
       branch_name: string;
       branch_slug: string;
       status: string;
@@ -206,7 +206,7 @@ export async function getExportData(
     }>
   >(
     `SELECT
-      o."orderNumber" as order_number,
+      o."orderNumber" as customer_name,
       b."name" as branch_name,
       b."slug" as branch_slug,
       o."status" as status,

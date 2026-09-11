@@ -27,7 +27,7 @@ export async function GET(
 
   const readyOrders = await prisma.order.findMany({
     where: { branchId: branch.id, status: "READY" },
-    select: { orderNumber: true, readyAt: true },
+    select: { id: true, customerName: true, createdAt: true },
     orderBy: { readyAt: "asc" },
   });
 
@@ -37,7 +37,7 @@ export async function GET(
         encoder.encode(
           `data: ${JSON.stringify({
             type: "init",
-            orders: readyOrders.map((o) => ({ orderNumber: o.orderNumber })),
+            orders: readyOrders,
           })}\n\n`
         )
       );

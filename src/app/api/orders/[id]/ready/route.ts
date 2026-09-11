@@ -39,23 +39,27 @@ export async function PATCH(
       type: "ORDER_UPDATED",
       order: {
         id: updated.id,
-        orderNumber: updated.orderNumber,
+        customerName: updated.customerName,
         status: updated.status,
         createdAt: updated.createdAt.toISOString(),
         readyAt: updated.readyAt?.toISOString(),
+        items: updated.items,
       },
     }));
 
     // Notify customer tracking
     eventBus.publish(`track:${order.trackingToken}`, JSON.stringify({
       status: "READY",
-      orderNumber: order.orderNumber,
+      customerName: order.customerName,
+      readyAt: updated.readyAt?.toISOString(),
     }));
 
     // Notify display (branch-scoped)
     eventBus.publish(`display:ready:${user.branchId}`, JSON.stringify({
       type: "READY_ADDED",
-      orderNumber: updated.orderNumber,
+      id: updated.id,
+      customerName: updated.customerName,
+      createdAt: updated.createdAt.toISOString(),
     }));
 
     return NextResponse.json({ order: updated });

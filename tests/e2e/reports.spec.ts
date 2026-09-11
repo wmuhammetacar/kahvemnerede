@@ -81,7 +81,7 @@ test.describe("Admin Reports", () => {
     await page.waitForTimeout(1000);
 
     // Data should still be visible
-    await expect(page.getByText("Bugünkü Sipariş")).toBeVisible();
+    await expect(page.getByText("Dönem Siparişi")).toBeVisible();
   });
 
   test("cashier cannot access reports", async ({ page }) => {
@@ -117,7 +117,7 @@ test.describe("Admin Reports", () => {
 
     // Verify CSV download via API
     const response = await page.request.get(
-      "http://localhost:3099/api/reports/export?range=today&branchId=all"
+      "/api/reports/export?range=today&branchId=all"
     );
     expect(response.ok()).toBeTruthy();
     const contentType = response.headers()["content-type"];

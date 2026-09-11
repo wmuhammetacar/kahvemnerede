@@ -1,4 +1,4 @@
-# Kahvem Nerede
+# LUUQ Service Ritual
 
 **Version: 1.0.0-pilot** — Release Frozen
 
@@ -6,13 +6,13 @@ Sipariş takip ve bildirim sistemi — kahve dükkanları için real-time order 
 
 ## Özellikler
 
-- **Sipariş Yönetimi**: Oluştur → Beklemede → Hazır → Teslim Al → İptal
+- **Sipariş Yönetimi**: Oluştur → Hazırlanıyor → Hazır → Teslim edildi. Hazır işlemi için 8 saniye geri alma.
 - **Müşteri Takimi**: Sipariş numarasıyla real-time durum takibi (SSE + polling fallback)
 - **Ekran Modu**: Hazır siparişler için canlı ekran display (SSE)
 - **Çoklu Şube**: İşletme başına birden fazla şube desteği
 - **Rol Yönetimi**: ADMIN / CASHIER rolleri, zorunlu şifre değiştirme
-- **Raporlama**: Günlük/haftalık/aylık satış istatistikleri, CSV dışa aktarma
-- **Logo Yönetimi**: Güvenli raster/veter logo yükleme
+- **Raporlama**: Sipariş sayıları ve hazırlama/teslim süreleri, CSV dışa aktarma. Satış tutarı hesaplanmaz.
+- **Logo Yönetimi**: PNG, JPEG ve WebP logo yükleme (en fazla 2 MB)
 - **Rate Limiting**: Brute-force koruması, branded error mesajları
 - **CSRF Koruması**: Same-origin + Same-site validasyonları
 
@@ -77,7 +77,7 @@ src/
 ├── app/
 │   ├── api/
 │   │   ├── auth/          # Login, logout, me, change-password
-│   │   ├── orders/        # Sipariş CRUD (ready/complete/cancel)
+│   │   ├── orders/        # Sipariş oluşturma, ready/undo-ready/complete
 │   │   ├── history/       # Sipariş geçmişi (admin all-branches)
 │   │   ├── reports/       # İstatistikler + CSV export
 │   │   ├── events/        # SSE polling endpoint
@@ -135,8 +135,8 @@ curl http://localhost:3080/api/health
 ## Test
 
 ```bash
-pnpm test          # Unit tests (110)
-pnpm test:e2e      # E2E tests (10)
+pnpm test          # Unit tests
+pnpm test:e2e      # E2E: yalnızca doğrulanmış test veritabanında
 pnpm lint          # ESLint
 pnpm typecheck     # TypeScript
 ```

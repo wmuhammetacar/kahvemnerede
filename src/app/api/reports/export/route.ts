@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
     const data = await getExportData(branchIds, start, end);
 
     const header = [
-      "Order Number",
+      "Customer Name",
       "Branch",
       "Status",
       "Created At",
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
     ];
 
     const rows = data.map((row) => [
-      escapeCsvField(row.order_number),
+      escapeCsvField(row.customer_name),
       escapeCsvField(row.branch_name),
       row.status,
       row.created_at.toISOString(),

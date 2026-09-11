@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { frontendRequest } from "@/lib/frontend-api";
+import { Gateway } from "@/components/ritual";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function ChangePasswordPage() {
     }).catch(() => { if (!controller.signal.aborted) setError("Oturum yüklenemedi. Sayfayı yenileyin."); });
     return () => controller.abort();
   }, [router]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
@@ -38,18 +40,42 @@ export default function ChangePasswordPage() {
     } catch (err) { setError(err instanceof Error ? err.message : "Şifre değiştirilemedi."); }
     finally { setPending(false); }
   }
-  return <main className="min-h-dvh bg-stone-950 text-stone-100 flex items-center justify-center p-4"><div className="w-full max-w-sm space-y-6">
-    <h1 className="text-2xl font-bold">Şifre değiştir</h1>
-    <p className="text-sm text-stone-400">{required ? "Devam etmek için geçici şifrenizi değiştirin." : "Hesabınız için yeni bir şifre belirleyin."} En az 8 karakter, büyük harf, küçük harf ve rakam kullanın.</p>
-    <form onSubmit={submit} className="space-y-4">
-      <fieldset disabled={pending || !loaded} className="space-y-4">
-        <label className="block text-sm">Mevcut şifre<input required type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className="mt-2 w-full p-3 bg-stone-900 border border-stone-800 rounded-xl" /></label>
-        <label className="block text-sm">Yeni şifre<input required minLength={8} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="mt-2 w-full p-3 bg-stone-900 border border-stone-800 rounded-xl" /></label>
-        <label className="block text-sm">Yeni şifre tekrar<input required type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} className="mt-2 w-full p-3 bg-stone-900 border border-stone-800 rounded-xl" /></label>
-        <button className="w-full p-3 rounded-xl bg-amber-500 text-stone-950 font-bold disabled:opacity-50">{pending ? "Kaydediliyor..." : "Şifreyi değiştir"}</button>
-      </fieldset>
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-    </form>
-    {loaded && !required && <a href="/panel/settings" className="text-stone-400 text-sm">Ayarlara dön</a>}
-  </div></main>;
+
+  return (
+    <Gateway>
+      <div className="w-full">
+        <div className="mb-10">
+          <p className="eyebrow" style={{ color: "var(--luuq-accent)" }}>HESAP GÜVENLİĞİ</p>
+          <h1 className="gateway-title">Şifre değiştir</h1>
+          <p style={{ color: "var(--text-tertiary)", fontSize: 14, marginTop: 8 }}>
+            {required ? "Devam etmek için geçici şifrenizi değiştirin." : "Hesabınız için yeni bir şifre belirleyin."}
+          </p>
+          <p style={{ color: "var(--text-tertiary)", fontSize: 12, marginTop: 4 }}>En az 8 karakter, büyük harf, küçük harf ve rakam.</p>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4">
+          <fieldset disabled={pending || !loaded} className="space-y-4" style={{ border: "none", padding: 0 }}>
+            <div>
+              <label htmlFor="current-pw" className="field-label">Mevcut şifre</label>
+              <input id="current-pw" required type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className="field-input" />
+            </div>
+            <div>
+              <label htmlFor="new-pw" className="field-label">Yeni şifre</label>
+              <input id="new-pw" required minLength={8} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="field-input" />
+            </div>
+            <div>
+              <label htmlFor="confirm-pw" className="field-label">Yeni şifre tekrar</label>
+              <input id="confirm-pw" required type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} className="field-input" />
+            </div>
+            <button type="submit" className="btn btn-primary btn-lg" style={{ width: "100%", marginTop: 8 }}>
+              {pending ? "Kaydediliyor..." : "Şifreyi Değiştir"}
+            </button>
+          </fieldset>
+          {error && <p role="alert" className="notice notice-danger">{error}</p>}
+        </form>
+
+        {loaded && !required && <a href="/panel/settings" style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 16, display: "block" }}>Ayarlara dön</a>}
+      </div>
+    </Gateway>
+  );
 }

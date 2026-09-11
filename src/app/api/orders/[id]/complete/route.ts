@@ -39,7 +39,7 @@ export async function PATCH(
       type: "ORDER_COMPLETED",
       order: {
         id: updated.id,
-        orderNumber: updated.orderNumber,
+        customerName: updated.customerName,
         status: updated.status,
       },
     }));
@@ -47,13 +47,13 @@ export async function PATCH(
     // Notify customer tracking
     eventBus.publish(`track:${order.trackingToken}`, JSON.stringify({
       status: "COMPLETED",
-      orderNumber: order.orderNumber,
+      customerName: order.customerName,
     }));
 
     // Notify display (branch-scoped)
     eventBus.publish(`display:ready:${user.branchId}`, JSON.stringify({
       type: "READY_REMOVED",
-      orderNumber: order.orderNumber,
+      id: order.id,
     }));
 
     return NextResponse.json({ order: updated });

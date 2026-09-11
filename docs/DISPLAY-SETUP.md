@@ -53,7 +53,7 @@ Type or paste the display URL. No login required.
 
 The display should show:
 - "Şu anda teslim edilmeyi bekleyen sipariş yok." when no orders are ready
-- Order numbers when they become READY
+- Customer names when they become READY
 
 ### 6. Restart Behavior
 

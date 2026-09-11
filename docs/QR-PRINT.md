@@ -36,7 +36,7 @@ https://YOUR-DOMAIN/b/BRANCH-SLUG/track
 **Template text below QR:**
 ```
 Siparişinizi takip etmek için QR'ı okutun
-Sipariş numaranızı girin ve ekranı açık tutun
+Kasada verdiğiniz adı ve soyadı girin ve ekranı açık tutun
 ```
 
 ## QR Generation
@@ -53,6 +53,6 @@ Or use any online QR generator with the tracking URL.
 
 The tracking URL is a public page — no login required. Customer flow:
 1. Scan QR
-2. Enter order number
+2. Enter the name given at the counter
 3. See status
 4. Get notified when ready

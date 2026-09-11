@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { vibrate } from "@/lib/vibrate";
 import { StaffAccess } from "@/components/staff-access";
 import { frontendRequest } from "@/lib/frontend-api";
+import { PanelNav } from "@/components/panel-nav";
+import { PageHeading } from "@/components/page-heading";
 
 interface Branch {
   id: string;
@@ -106,32 +108,29 @@ function Branches() {
 
   if (loading) {
     return (
-      <div className="min-h-dvh bg-stone-950 flex items-center justify-center">
-        <div className="text-stone-500">Yükleniyor...</div>
-      </div>
+      <><PanelNav admin /><main className="admin-content" aria-busy="true"><PageHeading section="İşletme / Lokasyonlar" title="Şubeler" description="Şube adlarını, bağlantılarını ve servis durumunu yönetin." /><p role="status" className="text-muted">Şubeler yükleniyor...</p><div className="skeleton h-24 mt-4" /></main></>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-stone-950 text-stone-100 p-4 md:p-8 max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold tracking-tight">Şubeler</h1>
-        <a href="/panel" className="text-sm text-stone-400">Panele dön</a>
+    <><PanelNav admin /><main className="admin-content">
+      <PageHeading section="İşletme / Lokasyonlar" title="Şubeler" description="Şube adlarını, bağlantılarını ve servis durumunu yönetin." actions={
         <button
           disabled={creating || updating}
           onClick={() => setShowCreate(true)}
-          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold transition-all"
+           className="btn btn-primary"
         >
           + Yeni Şube
         </button>
-      </div>
+      } />
 
       {error && (
-        <div className="mb-4 p-3 bg-red-950/50 border border-red-800/50 rounded-xl text-red-300 text-sm">
+        <div role="alert" className="notice notice-danger mb-4 flex items-center justify-between">
           {error}
           <button
             onClick={() => setError("")}
-            className="ml-2 text-red-400 hover:text-red-300"
+            className="btn btn-ghost btn-sm ml-2"
+            aria-label="Hata mesajını kapat"
           >
             ×
           </button>
@@ -142,10 +141,10 @@ function Branches() {
       {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="mb-6 p-4 bg-stone-900/50 border border-stone-800 rounded-xl space-y-3"
+          className="form-panel mb-6 space-y-4"
         >
           <div>
-            <label htmlFor="branch-create-name" className="text-xs text-stone-400 mb-1 block">
+            <label htmlFor="branch-create-name" className="field-label">
               Şube Adı
             </label>
             <input
@@ -170,12 +169,12 @@ function Branches() {
                     .replace(/-+/g, "-")
                 );
               }}
-              className="w-full px-3 py-2 bg-stone-800 border border-stone-700 rounded-lg text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+              className="field-input"
               autoFocus
             />
           </div>
           <div>
-            <label htmlFor="branch-create-slug" className="text-xs text-stone-400 mb-1 block">Slug</label>
+            <label htmlFor="branch-create-slug" className="field-label">Bağlantı adı (slug)</label>
             <input
               id="branch-create-slug"
               required
@@ -183,14 +182,14 @@ function Branches() {
               type="text"
               value={newSlug}
               onChange={(e) => setNewSlug(e.target.value)}
-              className="w-full px-3 py-2 bg-stone-800 border border-stone-700 rounded-lg text-stone-100 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+              className="field-input"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="submit"
               disabled={creating || !newName.trim() || !newSlug.trim()}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-stone-700 disabled:text-stone-500 text-white rounded-lg text-sm font-semibold transition-all"
+              className="btn btn-primary"
             >
               {creating ? "Oluşturuluyor..." : "Oluştur"}
             </button>
@@ -201,7 +200,7 @@ function Branches() {
                 setNewName("");
                 setNewSlug("");
               }}
-              className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded-lg text-sm transition-all"
+              className="btn btn-ghost"
             >
               İptal
             </button>
@@ -213,11 +212,7 @@ function Branches() {
         {branches.map((branch) => (
           <div
             key={branch.id}
-            className={`p-4 rounded-xl border transition-all ${
-              branch.active
-                ? "bg-stone-900/50 border-stone-800"
-                : "bg-stone-900/20 border-stone-800/50 opacity-60"
-            }`}
+            className="py-6 border-b border-line"
           >
             {editingId === branch.id ? (
               <div className="space-y-3">
@@ -227,7 +222,7 @@ function Branches() {
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 bg-stone-800 border border-stone-700 rounded-lg text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  className="field-input"
                 />
                 <input
                   aria-label="Şube slug"
@@ -235,49 +230,45 @@ function Branches() {
                   type="text"
                   value={editSlug}
                   onChange={(e) => setEditSlug(e.target.value)}
-                  className="w-full px-3 py-2 bg-stone-800 border border-stone-700 rounded-lg text-stone-100 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  className="field-input"
                 />
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleUpdate(branch.id)}
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-all"
+                    className="btn btn-primary btn-sm"
                   >
                     Kaydet
                   </button>
                   <button
                     onClick={() => setEditingId(null)}
-                    className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded-lg text-xs transition-all"
+                    className="btn btn-ghost btn-sm"
                   >
                     İptal
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex flex-wrap gap-4 items-center justify-between">
+                <div className="min-w-0 break-words">
                   <div className="font-semibold">{branch.name}</div>
-                  <div className="text-xs text-stone-400 font-mono">
-                    /{branch.slug}
+                  <div className="text-sm text-muted mt-1">
+                    /{branch.slug} · {branch.active ? "Aktif" : "Devre dışı"}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => {
                       setEditingId(branch.id);
                       setEditName(branch.name);
                       setEditSlug(branch.slug);
                     }}
-                    className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded-lg text-xs transition-all"
+                    className="btn btn-ghost btn-sm"
                   >
                     Düzenle
                   </button>
                   <button
                     onClick={() => handleToggleActive(branch.id, branch.active)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      branch.active
-                        ? "bg-red-950/50 hover:bg-red-900/50 text-red-300 border border-red-800/50"
-                        : "bg-emerald-950/50 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-800/50"
-                    }`}
+                    className={`btn btn-sm ${branch.active ? "btn-danger" : "btn-ready"}`}
                   >
                     {branch.active ? "Devre Dışı Bırak" : "Aktifleştir"}
                   </button>
@@ -288,12 +279,12 @@ function Branches() {
         ))}
 
         {branches.length === 0 && (
-          <div className="text-center text-stone-600 py-8">
-            Henüz şube eklenmemiş.
+          <div className="text-muted py-12">
+            Henüz şube eklenmemiş. Servise başlamak için yeni bir şube oluşturun.
           </div>
         )}
       </div>
       </fieldset>
-    </div>
+    </main></>
   );
 }

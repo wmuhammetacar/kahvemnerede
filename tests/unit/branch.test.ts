@@ -82,7 +82,8 @@ describe("Cross-Tenant Order Isolation", () => {
     const orderA = await prisma.order.create({
       data: {
         branchId: branchAId,
-        orderNumber: "CROSS1",
+        customerName: "İpek Şahin",
+        customerNameKey: "ipek şahin",
         trackingToken: "token-a-isolation-test",
         status: "WAITING",
       },
@@ -91,21 +92,22 @@ describe("Cross-Tenant Order Isolation", () => {
     const orderB = await prisma.order.create({
       data: {
         branchId: branchBId,
-        orderNumber: "CROSS1",
+        customerName: "İpek Şahin",
+        customerNameKey: "ipek şahin",
         trackingToken: "token-b-isolation-test",
         status: "WAITING",
       },
     });
 
-    // Same order number, different branches, both should exist
+    // Same full name, different branches, both should exist.
     const branchAOrders = await prisma.order.findMany({
-      where: { branchId: branchAId, orderNumber: "CROSS1" },
+      where: { branchId: branchAId, customerNameKey: "ipek şahin" },
     });
     expect(branchAOrders.length).toBe(1);
     expect(branchAOrders[0].id).toBe(orderA.id);
 
     const branchBOrders = await prisma.order.findMany({
-      where: { branchId: branchBId, orderNumber: "CROSS1" },
+      where: { branchId: branchBId, customerNameKey: "ipek şahin" },
     });
     expect(branchBOrders.length).toBe(1);
     expect(branchBOrders[0].id).toBe(orderB.id);
@@ -123,33 +125,36 @@ describe("Cross-Tenant Order Isolation", () => {
     });
   });
 
-  it("active_order_unique constraint prevents duplicate active orders per branch", async () => {
+  it("same-name orders remain separate within and across branches", async () => {
     await prisma.order.create({
       data: {
         branchId: branchAId,
-        orderNumber: "DUP1",
+        customerName: "Ali Kaya",
+        customerNameKey: "ali kaya",
         trackingToken: "token-dup-a",
         status: "WAITING",
       },
     });
 
-    // Same branch, same number, same status = should fail
+    // Names are not identifiers; another guest may share the same name.
     await expect(
       prisma.order.create({
         data: {
           branchId: branchAId,
-          orderNumber: "DUP1",
+          customerName: "Ali Kaya",
+          customerNameKey: "ali kaya",
           trackingToken: "token-dup-a2",
           status: "WAITING",
         },
       })
-    ).rejects.toThrow();
+    ).resolves.toMatchObject({ customerName: "Ali Kaya", trackingToken: "token-dup-a2" });
 
-    // Different branch, same number, same status = should succeed
+    // A matching name in another branch is independent too.
     const otherBranchOrder = await prisma.order.create({
       data: {
         branchId: branchBId,
-        orderNumber: "DUP1",
+        customerName: "Ali Kaya",
+        customerNameKey: "ali kaya",
         trackingToken: "token-dup-b",
         status: "WAITING",
       },
@@ -159,7 +164,7 @@ describe("Cross-Tenant Order Isolation", () => {
 
     // Cleanup
     await prisma.order.deleteMany({
-      where: { orderNumber: "DUP1" },
+      where: { customerNameKey: "ali kaya" },
     });
   });
 });

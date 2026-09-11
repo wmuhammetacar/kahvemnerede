@@ -1,35 +1,37 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { RitualLogo } from "@/components/ritual";
 
 export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-stone-950 px-4">
-      <div className="text-center space-y-6">
-        <p className="text-6xl font-bold text-stone-800">404</p>
+    <main className="customer-stage">
+      <div className="customer-content space-y-6">
+        <RitualLogo />
+        <p className="eyebrow text-muted">404 / Sayfa bulunamadı</p>
         <div>
-          <p className="text-stone-300 text-lg font-medium">Sayfa bulunamadı</p>
-          <p className="text-stone-600 text-sm mt-1">
+          <h1 className="customer-heading">Bu sayfa burada değil.</h1>
+          <p className="text-muted text-sm mt-1">
             Aradığınız sayfa mevcut değil veya taşınmış olabilir.
           </p>
         </div>
-        <div className="flex gap-3 justify-center">
+        <div className="flex flex-wrap gap-3 justify-center">
           <button
             onClick={() => router.back()}
-            className="px-6 py-3 text-sm font-bold bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl transition-colors active:scale-[0.97]"
+            className="btn btn-ghost"
           >
             Geri Dön
           </button>
           <button
             onClick={() => router.push("/track")}
-            className="px-6 py-3 text-sm font-bold bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl transition-colors active:scale-[0.97]"
+            className="btn btn-primary"
           >
             Sipariş Takip
           </button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -3,13 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
 import { localDayRange } from "@/lib/reports";
+import { customerNameKey } from "@/lib/customer-name";
 
 export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth(request);
     const { searchParams } = new URL(request.url);
     const date = searchParams.get("date");
-    const orderNumber = searchParams.get("orderNumber");
+    const customerName = searchParams.get("customerName");
     const filterBranchId = searchParams.get("branchId");
 
     const page = Number(searchParams.get("page") ?? "1");
@@ -45,8 +46,9 @@ export async function GET(request: NextRequest) {
       where.createdAt = { gte: start, lt: end };
     }
 
-    if (orderNumber) {
-      where.orderNumber = orderNumber;
+    if (customerName?.trim()) {
+      if (customerName.length > 100) return NextResponse.json({ error: "Ad soyad çok uzun." }, { status: 400 });
+      where.customerNameKey = { contains: customerNameKey(customerName) };
     }
 
     const orders = await prisma.order.findMany({

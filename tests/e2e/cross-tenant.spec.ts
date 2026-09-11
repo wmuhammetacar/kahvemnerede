@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 
+const name = "Özge Güneş";
+
 test.describe("Cross-Tenant Isolation", () => {
   test("branch A orders invisible to branch B", async ({ page }) => {
     // Login as admin (branch: ana-sube)
@@ -12,51 +14,49 @@ test.describe("Cross-Tenant Isolation", () => {
 
     // Create order on branch A
     const orderInput = page.locator("#order-input");
-    await orderInput.fill("999");
-    await page.locator('button:has-text("EKLE")').click();
-    await expect(page.getByText("#999", { exact: true })).toBeVisible({ timeout: 15000 });
+    await orderInput.fill(name);
+    await page.locator('button:has-text("Sipariş Oluştur")').click();
+    await expect(page.locator(".order-customer strong", { hasText: name })).toBeVisible({ timeout: 15000 });
 
     // Verify display page for ana-sube shows the order
     const displayA = await page.context().newPage();
     await displayA.goto("/b/ana-sube/display");
-    await expect(displayA.getByText("Şu anda teslim edilmeyi bekleyen sipariş yok.")).toBeVisible({ timeout: 10000 });
+    await expect(displayA.getByRole("heading", { name: "HAZIR SİPARİŞLER" })).toBeVisible({ timeout: 10000 });
 
     // Mark as ready
     await page.bringToFront();
-    await page.locator('button:has-text("HAZIR")').click();
+    await page.locator('button:has-text("Hazır")').first().click();
 
     // Display A should show it
     await displayA.bringToFront();
-    await expect(displayA.getByText("999")).toBeVisible({ timeout: 15000 });
+    await expect(displayA.locator(".display-tile-name", { hasText: "Özge G." })).toBeVisible({ timeout: 15000 });
 
     // Display for a non-existent branch must never leak branch A orders.
-    // (Unknown slug keeps the display in its loading state; the assertion
-    // is that "999" is never rendered there.)
     const displayB = await page.context().newPage();
     await displayB.goto("/b/olmayan-sube/display");
-    await expect(displayB.getByText("999")).not.toBeVisible({ timeout: 10000 });
+    await expect(displayB.locator(".display-tile-name", { hasText: "Özge G." })).not.toBeVisible({ timeout: 10000 });
 
     // Track on wrong branch should fail
     const trackWrongBranch = await page.context().newPage();
     await trackWrongBranch.goto("/b/olmayan-sube/track");
-    await trackWrongBranch.waitForSelector('input[type="text"][inputmode="numeric"]');
-    await trackWrongBranch.fill('input[type="text"][inputmode="numeric"]', "999");
-    await trackWrongBranch.locator('button:has-text("TAKİP ET")').click();
+    await trackWrongBranch.waitForSelector("#track-input");
+    await trackWrongBranch.fill("#track-input", name);
+    await trackWrongBranch.locator('button:has-text("Siparişimi bul")').click();
     await expect(trackWrongBranch.getByText("Şube bulunamadı")).toBeVisible({ timeout: 10000 });
 
     // Track on correct branch should work
     const trackCorrectBranch = await page.context().newPage();
     await trackCorrectBranch.goto("/b/ana-sube/track");
-    await trackCorrectBranch.waitForSelector('input[type="text"][inputmode="numeric"]');
-    await trackCorrectBranch.fill('input[type="text"][inputmode="numeric"]', "999");
-    await trackCorrectBranch.locator('button:has-text("TAKİP ET")').click();
+    await trackCorrectBranch.waitForSelector("#track-input");
+    await trackCorrectBranch.fill("#track-input", name);
+    await trackCorrectBranch.locator('button:has-text("Siparişimi bul")').click();
     await trackCorrectBranch.waitForURL("**/t/**", { timeout: 15000 });
-    await expect(trackCorrectBranch.getByText("SİPARİŞİNİZ HAZIR", { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(trackCorrectBranch.getByRole("heading", { name: "Hazır", exact: true })).toBeVisible({ timeout: 10000 });
 
     // Cleanup
     await page.bringToFront();
-    await expect(page.locator('button:has-text("TESLİM EDİLDİ")')).toBeVisible({ timeout: 10000 });
-    await page.locator('button:has-text("TESLİM EDİLDİ")').click();
+    await expect(page.locator('button:has-text("Teslim edildi")')).toBeVisible({ timeout: 10000 });
+    await page.locator('button:has-text("Teslim edildi")').first().click();
 
     await displayA.close();
     await displayB.close();

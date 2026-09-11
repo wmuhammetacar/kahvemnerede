@@ -10,6 +10,7 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+ENV SESSION_SECRET=build-placeholder-not-used-at-runtime-32chars!!
 RUN corepack enable pnpm && pnpm prisma generate
 RUN corepack enable pnpm && pnpm build
 

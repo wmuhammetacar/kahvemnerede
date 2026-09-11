@@ -32,6 +32,7 @@ import { createBranchSlug, findBranchBySlug } from "@/lib/branch";
 import { GET as summary } from "@/app/api/reports/summary/route";
 import { GET as exportReport } from "@/app/api/reports/export/route";
 import { GET as branding } from "@/app/api/public/branding/[slug]/route";
+import { POST as lookup } from "@/app/api/b/[slug]/track/route";
 
 const request = (path = "/api/orders") => new NextRequest(`http://localhost${path}`);
 const params = { params: Promise.resolve({ id: "order" }) };
@@ -40,13 +41,60 @@ const conflict = () => new Prisma.PrismaClientKnownRequestError("conflict", { co
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.auth.mockResolvedValue({ branchId: "own", role: "ADMIN" });
-  mocks.db.order.findFirst.mockResolvedValue({ id: "order", trackingToken: "secret", orderNumber: "100" });
+  mocks.db.order.findFirst.mockResolvedValue({ id: "order", trackingToken: "secret", customerName: "İpek Işık" });
   mocks.db.order.findMany.mockResolvedValue([]);
   mocks.db.branch.findUnique.mockResolvedValue({ id: "own", businessId: "business", timezone: "Europe/Istanbul" });
   mocks.db.business.findFirst.mockResolvedValue({ id: "business" });
   mocks.db.loginAttempt.upsert.mockResolvedValue({ count: 1, expiresAt: new Date(Date.now() + 60000) });
 });
 afterEach(() => vi.useRealTimers());
+
+describe("customer-name ordering", () => {
+  it("stores a clean display name and Turkish lookup key, allowing same-name guests", async () => {
+    mocks.db.order.create.mockImplementation(async ({ data }) => ({ id: data.trackingToken, createdAt: new Date(), ...data }));
+    for (let i = 0; i < 2; i++) {
+      const response = await create(new NextRequest("http://localhost/api/orders", { method: "POST", body: JSON.stringify({ customerName: "  İPEK   IŞIK  " }) }));
+      expect(response.status).toBe(201);
+      expect((await response.json()).order).toMatchObject({ customerName: "İPEK IŞIK", customerNameKey: "ipek ışık" });
+    }
+    expect(mocks.db.order.findFirst).not.toHaveBeenCalled();
+    const calls = mocks.db.order.create.mock.calls;
+    expect(calls[0][0].data.trackingToken).not.toBe(calls[1][0].data.trackingToken);
+    expect(JSON.parse(mocks.publish.mock.calls[0][1]).order.customerName).toBe("İPEK IŞIK");
+  });
+
+  it("returns every same-name active match in the requested branch", async () => {
+    const matches = [{ id: "one", customerName: "İpek Işık", trackingToken: "one" }, { id: "two", customerName: "İpek Işık", trackingToken: "two" }];
+    mocks.db.order.findMany.mockResolvedValue(matches);
+    const response = await lookup(new NextRequest("http://localhost/api/b/coffee/track", { method: "POST", body: JSON.stringify({ customerName: "  İPEK  IŞIK " }) }), { params: Promise.resolve({ slug: "coffee" }) });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ orders: matches });
+    expect(mocks.db.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { branchId: "own", customerNameKey: "ipek ışık", status: { in: ["WAITING", "READY"] } } }));
+  });
+
+  it("returns no match rather than another customer's order", async () => {
+    const response = await lookup(new NextRequest("http://localhost/api/b/coffee/track", { method: "POST", body: JSON.stringify({ customerName: "Ayşe Yılmaz" }) }), { params: Promise.resolve({ slug: "coffee" }) });
+    expect(response.status).toBe(404);
+  });
+
+  it.each(["Ayşe", "184", "Ayşe <Yılmaz>"])("rejects invalid customer name %s before querying", async customerName => {
+    const response = await lookup(new NextRequest("http://localhost/api/b/coffee/track", { method: "POST", body: JSON.stringify({ customerName }) }), { params: Promise.resolve({ slug: "coffee" }) });
+    expect(response.status).toBe(400);
+    expect(mocks.db.order.findMany).not.toHaveBeenCalled();
+  });
+
+  it("removes a single display order by ID, never every guest with the same name", async () => {
+    mocks.db.order.update.mockResolvedValue({ id: "order", customerName: "İpek Işık", status: "COMPLETED" });
+    expect((await complete(request(), params)).status).toBe(200);
+    const displayEvent = mocks.publish.mock.calls.find(([channel]) => channel === "display:ready:own");
+    expect(JSON.parse(displayEvent![1])).toEqual({ type: "READY_REMOVED", id: "order" });
+  });
+
+  it("history searches normalized names within its existing tenant boundary", async () => {
+    await history(request(`/api/history?customerName=${encodeURIComponent("İPEK IŞIK")}`));
+    expect(mocks.db.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { branchId: "own", status: "COMPLETED", customerNameKey: { contains: "ipek ışık" } } }));
+  });
+});
 
 describe("atomic lifecycle", () => {
   it.each([[ready, "WAITING"], [complete, "READY"], [undo, "READY"]] as const)("guards transition with expected state", async (handler, status) => {
@@ -69,7 +117,7 @@ describe("atomic lifecycle", () => {
       mocks.db.order.update.mockImplementation(async ({ where, data }) => {
         if (where.status !== state) throw conflict();
         state = data.status;
-        return { id: "order", orderNumber: "100", createdAt: new Date(), ...data };
+        return { id: "order", customerName: "İpek Işık", createdAt: new Date(), ...data };
       });
       expect((await ready(request(), params)).status).toBe(200);
       expect((await complete(request(), params)).status).toBe(200);
@@ -79,10 +127,10 @@ describe("atomic lifecycle", () => {
     }
   });
 
-  it("maps concurrent duplicate creation to a meaningful conflict", async () => {
+  it("maps tracking token collisions to a retryable conflict", async () => {
     mocks.db.order.findFirst.mockResolvedValue(null);
     mocks.db.order.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("duplicate", { code: "P2002", clientVersion: "6" }));
-    const response = await create(new NextRequest("http://localhost/api/orders", { method: "POST", body: JSON.stringify({ orderNumber: "100" }) }));
+    const response = await create(new NextRequest("http://localhost/api/orders", { method: "POST", body: JSON.stringify({ customerName: "İpek Işık" }) }));
     expect(response.status).toBe(409);
   });
 
@@ -111,9 +159,14 @@ describe("tenant and public boundaries", () => {
     expect(createBranchSlug("Coffee")).not.toBe(createBranchSlug("Coffee"));
   });
 
-  it("exposes only READY public projections regardless of requested status", async () => {
+  it("never exposes completed orders through the public projection", async () => {
     await publicOrders(request("/api/b/coffee/orders?status=COMPLETED"), { params: Promise.resolve({ slug: "coffee" }) });
-    expect(mocks.db.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { branchId: "own", status: "READY" }, select: { orderNumber: true, status: true, readyAt: true } }));
+    expect(mocks.db.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { branchId: "own", status: "READY" }, select: { id: true, customerName: true, status: true, readyAt: true, createdAt: true } }));
+  });
+
+  it("allows the waiting-name projection without tracking tokens", async () => {
+    await publicOrders(request("/api/b/coffee/orders?status=WAITING"), { params: Promise.resolve({ slug: "coffee" }) });
+    expect(mocks.db.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { branchId: "own", status: "WAITING" }, select: { id: true, customerName: true, status: true, readyAt: true, createdAt: true } }));
   });
 
   it("retires global number lookup without querying orders", async () => {

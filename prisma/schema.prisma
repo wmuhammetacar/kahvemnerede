@@ -92,15 +92,18 @@ model LoginAttempt {
 model Order {
   id            String      @id @default(cuid())
   branchId      String
-  orderNumber   String
+  customerName  String      @map("orderNumber")
+  customerNameKey String?
   trackingToken String      @unique
   status        OrderStatus @default(WAITING)
   createdAt     DateTime    @default(now())
   readyAt       DateTime?
   completedAt   DateTime?
+  items         Json?
   branch        Branch      @relation(fields: [branchId], references: [id])
 
-   // Active-only uniqueness is enforced by the partial SQL migration index.
+  // Names are not unique: different guests may share the same full name.
+  @@index([branchId, customerNameKey, status])
   @@index([branchId, status])
   @@index([branchId, createdAt])
   @@index([trackingToken])

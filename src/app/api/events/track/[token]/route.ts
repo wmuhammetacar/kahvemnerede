@@ -12,7 +12,7 @@ export async function GET(
 
   const order = await prisma.order.findUnique({
     where: { trackingToken: token },
-    select: { orderNumber: true, status: true },
+    select: { customerName: true, status: true, createdAt: true, readyAt: true, branch: { select: { slug: true } } },
   });
 
   if (!order) {
@@ -28,7 +28,10 @@ export async function GET(
       controller.enqueue(
         encoder.encode(
           `data: ${JSON.stringify({
-            orderNumber: order.orderNumber,
+            customerName: order.customerName,
+            createdAt: order.createdAt,
+            readyAt: order.readyAt,
+            branchSlug: order.branch.slug,
             status: order.status,
           })}\n\n`
         )

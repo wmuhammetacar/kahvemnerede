@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { useSSE } from "@/lib/hooks/use-sse";
-import { ConnectionDot } from "@/components/connection-dot";
 import { PublicBranding } from "@/components/public-branding";
+import { ConnectionDot } from "@/components/connection-dot";
+import { CoffeeClock, CoffeeFooter, CoffeeIcon } from "@/components/coffee-details";
+import { formatDisplayName } from "@/lib/customer-name";
 
 interface ReadyOrder {
-  orderNumber: string;
+  id: string;
+  customerName: string;
+  createdAt: string;
 }
+
 
 export default function BranchDisplayPage() {
   const params = useParams();
@@ -19,58 +24,112 @@ export default function BranchDisplayPage() {
 function BranchDisplay({ slug }: { slug: string }) {
   const [orders, setOrders] = useState<ReadyOrder[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [waiting, setWaiting] = useState<ReadyOrder[]>([]);
+  const [waitingError, setWaitingError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await fetch(`/api/b/${encodeURIComponent(slug)}/orders?status=WAITING`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Queue unavailable");
+        const data = await response.json();
+        if (!controller.signal.aborted) { setWaiting(data.orders || []); setWaitingError(false); }
+      } catch { if (!controller.signal.aborted) setWaitingError(true); }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [slug]);
+
+
+
   const { connected } = useSSE({
     url: `/api/b/${encodeURIComponent(slug)}/display`,
     pollUrl: `/api/b/${encodeURIComponent(slug)}/orders?status=READY`,
-    onMessage: data => {
+    onMessage: (data) => {
       if (Array.isArray(data.orders)) {
-        setOrders(data.orders.filter((o): o is { orderNumber: string } =>
-          !!o && typeof o === "object" && typeof o.orderNumber === "string" && (!o.status || o.status === "READY")
-        ).map(o => ({ orderNumber: o.orderNumber })));
+        setOrders(
+          data.orders
+            .filter(
+              (o): o is ReadyOrder =>
+                !!o &&
+                typeof o === "object" &&
+                typeof o.id === "string" &&
+                typeof o.customerName === "string" &&
+                typeof o.createdAt === "string" &&
+                (!o.status || o.status === "READY")
+            )
+            .map((o) => ({ id: o.id, customerName: o.customerName, createdAt: o.createdAt }))
+        );
         setLoaded(true);
-      } else if (data.type === "READY_ADDED" && typeof data.orderNumber === "string") {
-        const orderNumber = data.orderNumber;
-        setOrders(prev => prev.some(o => o.orderNumber === orderNumber) ? prev : [...prev, { orderNumber }]);
+      } else if (data.type === "READY_ADDED" && typeof data.id === "string" && typeof data.customerName === "string" && typeof data.createdAt === "string") {
+        const order = { id: data.id, customerName: data.customerName, createdAt: data.createdAt };
+        setOrders((prev) =>
+          prev.some((o) => o.id === order.id)
+            ? prev
+            : [...prev, order]
+        );
       } else if (data.type === "READY_REMOVED") {
-        setOrders(prev => prev.filter(o => o.orderNumber !== data.orderNumber));
+        setOrders((prev) => prev.filter((o) => o.id !== data.id));
       }
     },
   });
 
   return (
-    <div className="min-h-dvh bg-stone-950 text-stone-100 flex flex-col items-center justify-center py-8 select-none">
-      <div className="text-center mb-10 md:mb-16">
+    <main className="display-stage select-none">
+      <header className="display-header">
         <PublicBranding slug={slug} />
-        <div className="flex justify-center gap-2 text-xs text-stone-400 mb-3"><ConnectionDot connected={connected} />{!connected && "Bağlantı bekleniyor; ekran güncel olmayabilir."}</div>
-        <p className="text-sm md:text-base font-semibold uppercase tracking-widest text-emerald-500/70">
-          HAZIR SİPARİŞLER
-        </p>
+        <CoffeeClock />
+      </header>
+
+      <div className="display-content">
+        <div className="coffee-display-title"><h1>HAZIR SİPARİŞLER</h1><p>ADINIZI KONTROL EDİN</p></div>
+        <div className="coffee-display-columns">
+        <section className="coffee-display-column coffee-display-column--ready" aria-label="Hazır siparişler">
+        <CoffeeIcon /><h2>HAZIR</h2><p>Siparişinizi teslim alabilirsiniz.</p>
+        {!loaded ? (
+          <div className="display-empty">
+            <p style={{ fontSize: 18, color: "var(--luuq-bone)", opacity: 0.6 }}>
+              Yükleniyor...
+            </p>
+          </div>
+        ) : orders.length === 0 ? (
+          <div className="display-empty">
+            <h1>
+              Yeni siparişler
+              <br />
+              hazırlanıyor.
+            </h1>
+            <p>
+              Siparişiniz hazır olduğunda adınız burada görünecek.
+            </p>
+          </div>
+        ) : (
+          <div className="display-grid" data-count={orders.length}>
+            {orders.map((order) => (
+              <div key={order.id} className="display-tile">
+                <div className="display-tile-name">{formatDisplayName(order.customerName)}</div>
+                <time className="display-order-time" dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} siparişi</time>
+                <div className="display-tile-label">Hazır</div>
+              </div>
+            ))}
+          </div>
+        )}
+        </section>
+        <section className="coffee-display-column" aria-label="Hazırlanan siparişler"><CoffeeIcon kind="clock"/><h2>HAZIRLANIYOR</h2><p>Biraz daha bekleyin.</p>{waitingError ? <p role="status">Siparişler yenilenemedi.</p> : waiting.length === 0 ? <p>Bekleyen sipariş yok.</p> : waiting.map(order => <div className="coffee-waiting-name" key={order.id}><strong>{formatDisplayName(order.customerName)}</strong><time className="display-order-time" dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} siparişi</time></div>)}</section>
+        </div>
+        <div className="coffee-display-art" aria-hidden="true" />
+        <CoffeeFooter />
       </div>
 
-      {!loaded ? <p role="status" className="text-stone-400">Şube siparişleri yükleniyor. Bağlantı kurulamazsa şube bağlantısını kontrol edin.</p> : orders.length === 0 ? (
-        <p className="text-stone-600 text-base md:text-lg text-center px-4">
-          Şu anda teslim edilmeyi bekleyen sipariş yok.
-        </p>
-      ) : (
-        <div
-          className="grid gap-4 md:gap-6 px-4 md:px-8 w-full"
-          style={{
-            gridTemplateColumns: `repeat(auto-fit, minmax(180px, 1fr))`,
-            maxWidth: "1400px",
-          }}
-        >
-          {orders.map((order) => (
-            <div
-              key={order.orderNumber}
-              className="flex items-center justify-center py-8 md:py-12 rounded-2xl border border-emerald-800/40 bg-emerald-950/30 animate-slide-up"
-            >
-              <span className="text-5xl md:text-7xl lg:text-8xl font-mono font-bold text-emerald-100">
-                {order.orderNumber}
-              </span>
-            </div>
-          ))}
+      <footer className="display-footer">
+        <p>Siparişinizi teslim noktasından alabilirsiniz.</p>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <ConnectionDot connected={connected} />
+          {!connected && <span>Bağlantı bekleniyor...</span>}
         </div>
-      )}
-    </div>
+      </footer>
+    </main>
   );
 }

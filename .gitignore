@@ -32,7 +32,15 @@ yarn-error.log*
 .env
 .env.local
 .env.production
+.env.docker
 .env*.local
+
+# local database dumps (never commit dumps at repo root)
+/*.sql
+
+# test and capture artifacts
+/test-results/
+/screenshots/
 
 # vercel
 .vercel

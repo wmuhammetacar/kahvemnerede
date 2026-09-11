@@ -44,32 +44,34 @@ describe("Order CRUD", () => {
     const order = await prisma.order.create({
       data: {
         branchId,
-        orderNumber: "100",
+        customerName: "Ayşe Yılmaz",
+        customerNameKey: "ayşe yılmaz",
         trackingToken: "token-100",
         status: "WAITING",
       },
     });
 
     expect(order.status).toBe("WAITING");
-    expect(order.orderNumber).toBe("100");
+    expect(order.customerName).toBe("Ayşe Yılmaz");
   });
 
-  it("prevents duplicate active order number", async () => {
+  it("allows independent active orders with the same full name", async () => {
     await expect(
       prisma.order.create({
         data: {
           branchId,
-          orderNumber: "100",
+          customerName: "Ayşe Yılmaz",
+          customerNameKey: "ayşe yılmaz",
           trackingToken: "token-dup",
           status: "WAITING",
         },
       })
-    ).rejects.toThrow();
+    ).resolves.toMatchObject({ customerName: "Ayşe Yılmaz", trackingToken: "token-dup" });
   });
 
-  it("allows reuse of completed order number", async () => {
+  it("allows another order after a customer order is completed", async () => {
     const existing = await prisma.order.findFirst({
-      where: { orderNumber: "100", branchId },
+      where: { customerName: "Ayşe Yılmaz", branchId },
     });
 
     await prisma.order.update({
@@ -80,7 +82,8 @@ describe("Order CRUD", () => {
     const newOrder = await prisma.order.create({
       data: {
         branchId,
-        orderNumber: "100",
+        customerName: "Ayşe Yılmaz",
+        customerNameKey: "ayşe yılmaz",
         trackingToken: "token-100-reused",
         status: "WAITING",
       },
@@ -92,11 +95,11 @@ describe("Order CRUD", () => {
   it("finds order by tracking token", async () => {
     const order = await prisma.order.findUnique({
       where: { trackingToken: "token-100-reused" },
-      select: { orderNumber: true, status: true },
+      select: { customerName: true, status: true },
     });
 
     expect(order).not.toBeNull();
-    expect(order!.orderNumber).toBe("100");
+    expect(order!.customerName).toBe("Ayşe Yılmaz");
   });
 
   it("returns null for invalid tracking token", async () => {
@@ -113,7 +116,7 @@ describe("Order status transitions", () => {
     const order = await prisma.order.create({
       data: {
         branchId,
-        orderNumber: "200",
+        customerName: "Mehmet Kaya",
         trackingToken: "token-200",
         status: "WAITING",
       },
@@ -130,7 +133,7 @@ describe("Order status transitions", () => {
     const order = await prisma.order.create({
       data: {
         branchId,
-        orderNumber: "201",
+        customerName: "Elif Demir",
         trackingToken: "token-201",
         status: "WAITING",
       },
@@ -152,7 +155,7 @@ describe("Order status transitions", () => {
     const order = await prisma.order.create({
       data: {
         branchId,
-        orderNumber: "202",
+        customerName: "İpek Şahin",
         trackingToken: "token-202",
         status: "WAITING",
       },
@@ -179,7 +182,7 @@ describe("Active order query", () => {
     const order = await prisma.order.create({
       data: {
         branchId,
-        orderNumber: "300",
+        customerName: "Ali Çelik",
         trackingToken: "token-300",
         status: "WAITING",
       },
@@ -195,7 +198,7 @@ describe("Active order query", () => {
     const order = await prisma.order.create({
       data: {
         branchId,
-        orderNumber: "301",
+        customerName: "Deniz Yıldız",
         trackingToken: "token-301",
         status: "WAITING",
       },
@@ -210,7 +213,7 @@ describe("Active order query", () => {
       where: {
         branchId,
         status: { in: ["WAITING", "READY"] },
-        orderNumber: "301",
+        customerName: "Deniz Yıldız",
       },
     });
     expect(orders.length).toBe(0);

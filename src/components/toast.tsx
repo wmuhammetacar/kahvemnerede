@@ -14,7 +14,7 @@ export function Toast({ message, exiting, onDismiss }: ToastProps) {
       aria-live="polite"
     >
       <div
-        className={`px-5 py-3 bg-stone-800/95 backdrop-blur-sm border border-stone-700/50 rounded-xl text-sm text-stone-200 shadow-xl shadow-black/40 whitespace-nowrap ${
+        className={`ritual-toast ${
           exiting ? "animate-toast-out" : "animate-toast-in"
         }`}
         onClick={onDismiss}

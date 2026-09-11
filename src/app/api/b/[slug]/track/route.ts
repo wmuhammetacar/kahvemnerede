@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { trackSchema } from "@/lib/validations";
 import { findBranchBySlug } from "@/lib/branch";
+import { customerNameKey } from "@/lib/customer-name";
 import {
   consumePublicLookupBudget,
   securityError,
@@ -34,39 +35,37 @@ export async function POST(
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Geçersiz sipariş numarası" },
+        { error: "Adınızı ve soyadınızı girin." },
         { status: 400 }
       );
     }
 
-    const { orderNumber } = parsed.data;
+    const { customerName } = parsed.data;
 
-    const order = await prisma.order.findFirst({
+    const orders = await prisma.order.findMany({
       where: {
         branchId: branch.id,
-        orderNumber,
+        customerNameKey: customerNameKey(customerName),
         status: { in: ["WAITING", "READY"] },
       },
       select: {
         id: true,
-        orderNumber: true,
+        customerName: true,
+        createdAt: true,
         trackingToken: true,
         status: true,
       },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
 
-    if (!order) {
+    if (!orders.length) {
       return NextResponse.json(
-        { error: "Aktif sipariş bulunamadı" },
+        { error: "Bu ad soyadla aktif sipariş bulunamadı. Kasada verdiğiniz adı ve soyadı kontrol edin." },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({
-      trackingToken: order.trackingToken,
-      orderNumber: order.orderNumber,
-      status: order.status,
-    });
+    return NextResponse.json({ orders });
   } catch (e) {
     const securityResponse = securityError(e);
     if (securityResponse) return securityResponse;

@@ -16,10 +16,11 @@ export async function GET(
       return NextResponse.json({ error: "Şube bulunamadı" }, { status: 404 });
     }
 
+    const status = request.nextUrl.searchParams.get("status") === "WAITING" ? "WAITING" : "READY";
     const orders = await prisma.order.findMany({
-      where: { branchId: branch.id, status: "READY" },
-      select: { orderNumber: true, status: true, readyAt: true },
-      orderBy: { createdAt: "desc" },
+      where: { branchId: branch.id, status },
+      select: { id: true, customerName: true, status: true, readyAt: true, createdAt: true },
+      orderBy: { createdAt: "asc" },
     });
 
     return NextResponse.json({ orders });

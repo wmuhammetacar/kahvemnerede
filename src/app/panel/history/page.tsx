@@ -3,10 +3,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { StaffAccess } from "@/components/staff-access";
 import { frontendRequest } from "@/lib/frontend-api";
+import { PanelNav } from "@/components/panel-nav";
+import { PageHeading } from "@/components/page-heading";
 
 interface CompletedOrder {
   id: string;
-  orderNumber: string;
+  customerName: string;
   createdAt: string;
   readyAt?: string;
   completedAt?: string;
@@ -24,7 +26,7 @@ function History() {
   const [orders, setOrders] = useState<CompletedOrder[]>([]);
   const [date, setDate] = useState("");
   const dateInitRef = useRef(false);
-  const [orderNumber, setOrderNumber] = useState("");
+  const [customerName, setCustomerName] = useState("");
   const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [branchId, setBranchId] = useState("all");
@@ -34,7 +36,7 @@ function History() {
   const fetchHistory = useCallback(async (signal: AbortSignal) => {
     const params = new URLSearchParams();
     if (date) params.set("date", date);
-    if (orderNumber) params.set("orderNumber", orderNumber);
+    if (customerName) params.set("customerName", customerName);
     if (branchId !== "all") params.set("branchId", branchId);
 
     try {
@@ -50,7 +52,7 @@ function History() {
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [date, orderNumber, branchId]);
+  }, [date, customerName, branchId]);
 
   useEffect(() => {
     fetch("/api/auth/me", { credentials: "include" })
@@ -104,28 +106,15 @@ function History() {
   }
 
   return (
-    <div className="min-h-dvh bg-stone-950 text-stone-100">
-      {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-stone-800/60 bg-stone-950/90 backdrop-blur-sm">
-        <div className="max-w-3xl mx-auto flex items-center justify-between px-4 md:px-6 h-14">
-          <h1 className="text-lg font-bold tracking-tight text-stone-200">
-            Geçmiş Siparişler
-          </h1>
-          <a
-            href="/panel"
-            className="px-3 py-1.5 text-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/60 rounded-lg transition-colors tap-target"
-          >
-            Geri
-          </a>
-        </div>
-      </header>
-
-      <main className="max-w-3xl mx-auto px-4 md:px-6 py-6">
-        {error && <p role="alert" className="text-red-400 mb-4">{error}</p>}
+    <div className="app-surface">
+      <PanelNav admin={userRole === "ADMIN"} />
+      <main className="admin-content">
+        <PageHeading section="Servis / Arşiv" title="Geçmiş Siparişler" description="Tamamlanan siparişleri tarih, ad soyad ve şubeye göre inceleyin." />
+        {error && <p role="alert" className="notice notice-danger mb-4">{error}</p>}
         {/* Filters */}
         <div className="flex flex-wrap gap-3 mb-6">
           <div className="flex-1 min-w-[140px]">
-            <label htmlFor="history-date" className="sr-only">
+            <label htmlFor="history-date" className="field-label">
               Tarih
             </label>
             <input
@@ -133,33 +122,33 @@ function History() {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-3 py-2.5 bg-stone-900/80 border border-stone-800 rounded-xl text-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 transition-colors"
+              className="field-input"
             />
           </div>
-          <div className="w-32">
-            <label htmlFor="history-search" className="sr-only">
-              Sipariş ara
+          <div className="flex-1 min-w-[200px]">
+            <label htmlFor="history-search" className="field-label">
+              Ad soyad ara
             </label>
             <input
               id="history-search"
               type="text"
-              inputMode="numeric"
-              placeholder="Sipariş No"
-              value={orderNumber}
-              onChange={(e) => setOrderNumber(e.target.value.replace(/\D/g, ""))}
-              className="w-full px-3 py-2.5 bg-stone-900/80 border border-stone-800 rounded-xl text-stone-200 text-sm placeholder-stone-600 focus:outline-none focus:ring-2 focus:ring-amber-500/40 transition-colors"
+              maxLength={100}
+              placeholder="Müşterinin adı soyadı"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              className="field-input"
             />
           </div>
           {userRole === "ADMIN" && branches.length > 0 && (
             <div className="w-40">
-              <label htmlFor="history-branch" className="sr-only">
+              <label htmlFor="history-branch" className="field-label">
                 Şube
               </label>
               <select
                 id="history-branch"
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
-                className="w-full px-3 py-2.5 bg-stone-900/80 border border-stone-800 rounded-xl text-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 transition-colors"
+                className="field-input"
               >
                 <option value="all">Tüm Şubeler</option>
                 {branches.map((b) => (
@@ -174,7 +163,7 @@ function History() {
 
         {/* Summary */}
         {orders.length > 0 && (
-          <div className="flex items-center gap-4 mb-4 text-xs text-stone-600">
+          <div className="flex flex-wrap items-center gap-4 mb-4 text-sm text-muted">
             <span>{orders.length} sipariş</span>
             <span>•</span>
             <span>
@@ -197,23 +186,23 @@ function History() {
 
         {/* Table */}
         {loading ? (
-          <div className="space-y-2">
+          <div className="space-y-2" role="status" aria-label="Siparişler yükleniyor" aria-busy="true">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-14 bg-stone-900/40 rounded-xl animate-pulse" />
+              <div key={i} className="h-14 skeleton" />
             ))}
           </div>
         ) : orders.length === 0 ? (
           <div className="py-20 text-center animate-fade-in">
-            <div className="text-5xl mb-4 opacity-30">📋</div>
-            <p className="text-stone-600 text-sm">Bu tarihte sipariş bulunamadı</p>
+            <h2 className="text-2xl mb-4">Henüz bir kayıt yok.</h2>
+            <p className="text-muted text-sm">Bu tarihte sipariş bulunamadı. Farklı bir tarih veya ad soyad deneyin.</p>
           </div>
         ) : (
           <div className="overflow-x-auto -mx-4 md:mx-0">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead>
-                <tr className="border-b border-stone-800 text-stone-500 text-xs uppercase tracking-wider">
+                <tr>
                   <th className="text-left py-3 px-4 md:px-3 font-semibold">
-                    Sipariş
+                    Ad soyad
                   </th>
                   <th className="text-left py-3 px-4 md:px-3 font-semibold">
                     Saat
@@ -230,25 +219,24 @@ function History() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((order, index) => (
+                {orders.map((order) => (
                   <tr
                     key={order.id}
-                    className="border-b border-stone-800/30 hover:bg-stone-900/30 transition-colors animate-slide-up"
-                    style={{ animationDelay: `${index * 30}ms` }}
+                    className="border-b border-line"
                   >
-                    <td className="py-3 px-4 md:px-3 font-mono font-bold text-stone-200">
-                      #{order.orderNumber}
+                    <td className="py-3 px-4 md:px-3 font-semibold break-words min-w-40 max-w-80">
+                      {order.customerName}
                     </td>
-                    <td className="py-3 px-4 md:px-3 text-stone-400">
+                    <td className="py-3 px-4 md:px-3">
                       {formatTime(order.createdAt)}
                     </td>
-                    <td className="py-3 px-4 md:px-3 text-stone-400 hidden sm:table-cell">
+                    <td className="py-3 px-4 md:px-3 hidden sm:table-cell">
                       {order.readyAt ? formatTime(order.readyAt) : "-"}
                     </td>
-                    <td className="py-3 px-4 md:px-3 text-stone-400">
+                    <td className="py-3 px-4 md:px-3">
                       {order.completedAt ? formatTime(order.completedAt) : "-"}
                     </td>
-                    <td className="py-3 px-4 md:px-3 text-stone-400 tabular-nums text-right">
+                    <td className="py-3 px-4 md:px-3 tabular-nums text-right">
                       {formatDuration(order.createdAt, order.completedAt)}
                     </td>
                   </tr>

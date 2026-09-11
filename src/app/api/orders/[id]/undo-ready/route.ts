@@ -39,22 +39,24 @@ export async function PATCH(
       type: "ORDER_UPDATED",
       order: {
         id: updated.id,
-        orderNumber: updated.orderNumber,
+        customerName: updated.customerName,
         status: updated.status,
         createdAt: updated.createdAt.toISOString(),
         readyAt: null,
+        items: updated.items,
       },
     }));
 
     eventBus.publish(`track:${order.trackingToken}`, JSON.stringify({
       status: "WAITING",
-      orderNumber: order.orderNumber,
+      customerName: order.customerName,
+      readyAt: null,
     }));
 
     // Notify display (branch-scoped)
     eventBus.publish(`display:ready:${user.branchId}`, JSON.stringify({
       type: "READY_REMOVED",
-      orderNumber: order.orderNumber,
+      id: order.id,
     }));
 
     return NextResponse.json({ order: updated });

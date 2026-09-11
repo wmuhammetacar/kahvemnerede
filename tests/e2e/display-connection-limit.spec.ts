@@ -5,7 +5,7 @@
  */
 import http from "node:http";
 
-const BASE = "http://localhost:3099";
+const BASE = process.env.E2E_BASE_URL || "http://localhost:3099";
 const BRANCH_A = "ana-sube";
 const BRANCH_B = "van-avm";
 

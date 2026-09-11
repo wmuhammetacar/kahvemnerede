@@ -3,6 +3,9 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { StaffAccess } from "@/components/staff-access";
 import { frontendRequest } from "@/lib/frontend-api";
+import { PanelNav } from "@/components/panel-nav";
+import { RitualLogo } from "@/components/ritual";
+import { PageHeading } from "@/components/page-heading";
 
 interface Business {
   name: string;
@@ -18,8 +21,8 @@ interface SessionUser {
   branchName: string;
   business: Business;
 }
-const inputClass = "mt-2 w-full px-4 py-3 bg-stone-900 border border-stone-800 rounded-xl text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/40";
-const buttonClass = "px-5 py-3 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded-xl disabled:opacity-50";
+const inputClass = "field-input mt-2";
+const buttonClass = "btn btn-primary";
 
 export default function SettingsPage() {
   return <StaffAccess><Settings /></StaffAccess>;
@@ -33,6 +36,7 @@ function Settings() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [printFormat, setPrintFormat] = useState("counter");
   useEffect(() => {
     const controller = new AbortController();
     setOrigin(window.location.origin);
@@ -101,44 +105,51 @@ function Settings() {
     catch { setError("Kopyalanamadı. Aşağıdaki bağlantıyı seçerek kopyalayabilirsiniz."); }
   }
 
-  return <div className="min-h-dvh bg-stone-950 text-stone-100">
-    <header className="print:hidden border-b border-stone-800"><div className="max-w-3xl mx-auto p-4 flex justify-between"><h1 className="text-lg font-bold">Ayarlar</h1><a href="/panel" className="text-stone-400">Geri</a></div></header>
-    <main className="print:hidden max-w-3xl mx-auto px-4 py-6 space-y-8">
-      {error && <p role="alert" className="text-red-400">{error}</p>}
-      {message && <p role="status" className="text-emerald-400">{message}</p>}
+  return <div className="app-surface">
+    <PanelNav admin={user?.role === "ADMIN"} />
+    <main className="print:hidden admin-content settings-content space-y-8">
+      <PageHeading section="İşletme / Tercihler" title="Ayarlar" description="Markanızı, şubenizi ve müşterilerinizin takip deneyimini düzenleyin." actions={<a href="/change-password" className="btn btn-ghost">Şifremi değiştir</a>} />
+      {error && <p role="alert" className="notice notice-danger">{error}</p>}
+      {message && <p role="status" className="notice notice-success">{message}</p>}
       {!user || !business ? <div role="status">{error ? <button onClick={() => window.location.reload()} className={buttonClass}>Tekrar dene</button> : "Ayarlar yükleniyor..."}</div> : <>
-        <a href="/change-password" className="inline-block text-amber-400">Şifremi değiştir</a>
         {user.role === "ADMIN" ? <>
-          <form onSubmit={e => save(e, "business")}><fieldset disabled={pending} className="space-y-4">
+          <form onSubmit={e => save(e, "business")} className="settings-section"><fieldset disabled={pending} className="space-y-4">
             <h2 className="font-semibold text-lg">İşletme ve marka</h2>
             <label className="block text-sm">İşletme adı<input required maxLength={100} value={business.name} onChange={e => setBusiness({ ...business, name: e.target.value })} className={inputClass} /></label>
             <label className="block text-sm">Takip ekranı başlığı<input maxLength={100} value={business.trackingTitle || ""} onChange={e => setBusiness({ ...business, trackingTitle: e.target.value })} className={inputClass} /></label>
             <label className="block text-sm">Sipariş hazır mesajı<textarea maxLength={200} value={business.readyMessage || ""} onChange={e => setBusiness({ ...business, readyMessage: e.target.value })} className={inputClass} /></label>
             <label className="block text-sm">Marka rengi<select value={business.primaryColor || ""} onChange={e => setBusiness({ ...business, primaryColor: e.target.value || null })} className={inputClass}><option value="">Varsayılan</option>{["ESPRESSO", "FOREST", "BURGUNDY", "NAVY", "AMBER", "STONE"].map(color => <option key={color}>{color}</option>)}</select></label>
             <label className="block text-sm">Logo (PNG, JPEG, WebP, en fazla 2 MB)<input type="file" accept="image/png,image/jpeg,image/webp" className={inputClass} onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            {!business.logoUrl && <div className="settings-logo"><RitualLogo /><p className="text-sm text-muted">Varsayılan LUUQ logosu. Yüklediğiniz işletme logosu müşteri ekranlarında önceliklidir.</p></div>}
             {business.logoUrl && <div className="flex items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={business.logoUrl} alt="İşletme logosu" width={80} height={80} className="object-contain" />
-              <button type="button" onClick={removeLogo} className="text-sm text-stone-300">Logoyu kaldır</button>
+              <button type="button" onClick={removeLogo} className="btn btn-danger btn-sm">Logoyu kaldır</button>
             </div>}
             <button disabled={pending} className={buttonClass}>{pending ? "İşleniyor..." : "İşletme ayarlarını kaydet"}</button>
           </fieldset></form>
           <form onSubmit={e => save(e, "branch")}><fieldset disabled={pending} className="space-y-4"><h2 className="font-semibold text-lg">Şube</h2><label className="block text-sm">Şube adı<input required maxLength={100} value={branchName} onChange={e => setBranchName(e.target.value)} className={inputClass} /></label><button className={buttonClass}>Şube adını kaydet</button></fieldset></form>
-          <a href="/panel/staff" className="inline-block text-amber-400">Personeli yönet</a>
-        </> : <p className="text-stone-400">{user.business.name} / {user.branchName}. İşletme ayarlarını yalnızca yöneticiler değiştirebilir.</p>}
-        <section className="border-t border-stone-800 pt-6 space-y-5"><h2 className="text-lg font-semibold">Şube QR kodu ve bağlantıları</h2>
-          {!trackUrl ? <p role="alert" className="text-amber-300">Şube bağlantısı bulunamadı. QR kod oluşturmak için yöneticinize başvurun.</p> : <>
+          <a href="/panel/staff" className="text-link">Personeli yönet</a>
+        </> : <p className="text-muted">{user.business.name} / {user.branchName}. İşletme ayarlarını yalnızca yöneticiler değiştirebilir.</p>}
+        <section className="border-t border-line pt-6 space-y-5"><h2 className="text-lg font-semibold">Şube QR kodu ve bağlantıları</h2>
+          {!trackUrl ? <p role="alert" className="notice notice-warning">Şube bağlantısı bulunamadı. QR kod oluşturmak için yöneticinize başvurun.</p> : <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(trackUrl)}`} alt={`${user.branchName} takip QR kodu`} width={240} height={240} className="p-3 bg-stone-100 rounded-xl" />
-            {[{ title: "Müşteri takip", url: trackUrl }, { title: "Hazır sipariş ekranı", url: displayUrl }].map(link => <div key={link.title} className="space-y-2"><h3 className="font-medium">{link.title}</h3><p className="text-sm font-mono text-stone-400 break-all select-all">{link.url}</p><div className="flex gap-4"><button onClick={() => copy(link.url)} className="py-2 text-amber-400">Kopyala</button><a href={link.url} target="_blank" rel="noopener noreferrer" className="py-2 text-stone-300">Aç</a></div></div>)}
+            <img src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=20&data=${encodeURIComponent(trackUrl)}`} alt={`${user.branchName} takip QR kodu`} width={240} height={240} className="qr-preview" />
+            {[{ title: "Müşteri takip", url: trackUrl }, { title: "Hazır sipariş ekranı", url: displayUrl }].map(link => <div key={link.title} className="space-y-2"><h3 className="font-medium">{link.title}</h3><p className="text-sm text-muted break-all select-all">{link.url}</p><div className="flex gap-2"><button onClick={() => copy(link.url)} className="btn btn-ghost btn-sm">Kopyala</button><a href={link.url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">Aç</a></div></div>)}
+            <label className="block text-sm">Baskı düzeni<select value={printFormat} onChange={e => setPrintFormat(e.target.value)} className={inputClass}><option value="counter">A6 tezgah kartı</option><option value="table">Kompakt masa kartı</option></select></label>
             <button onClick={() => window.print()} className={buttonClass}>QR kartını yazdır</button>
           </>}
         </section>
       </>}
     </main>
-    {trackUrl && user && <section className="hidden print:flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center bg-stone-100 text-stone-900"><h1 className="text-3xl font-bold">{user.business.name}</h1><p className="text-lg">{user.branchName}</p><p>QR kodunu okutun ve sipariş numaranızı girin.</p>
+    {trackUrl && user && <section className="print-card" data-format={printFormat}>
+      {business?.logoUrl ? <>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={business.logoUrl} alt={business.name} width={120} height={64} />
+      </> : <RitualLogo />}
+      <h1 className="text-lg font-bold">{user.business.name}</h1><p>{user.branchName}</p><h2 className="text-xl">Kahvenizden haberdar olun.</h2><p>QR kodunu okutun.<br />Kasada verdiğiniz adı ve soyadı girin.</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(trackUrl)}`} alt="Şube takip QR kodu" width={300} height={300} />
+      <img src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=24&data=${encodeURIComponent(trackUrl)}`} alt="Şube takip QR kodu" width={300} height={300} />
       <p className="break-all text-sm">{trackUrl}</p>
     </section>}
   </div>;

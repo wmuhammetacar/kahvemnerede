@@ -21,6 +21,6 @@ export function StaffAccess({ children, admin = false }: { children: ReactNode; 
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [admin, router]);
-  if (!allowed) return <main className="min-h-dvh bg-stone-950 text-stone-300 p-8" role="status">{error ? <><p>Oturum doğrulanamadı.</p><button onClick={() => window.location.reload()}>Tekrar dene</button></> : "Oturum doğrulanıyor..."}</main>;
+  if (!allowed) return <main className="loading-surface" role="status" aria-busy={!error}>{error ? <><p className="notice notice-danger">Oturum doğrulanamadı.</p><button className="btn btn-primary mt-4" onClick={() => window.location.reload()}>Tekrar dene</button></> : <><p>Oturum doğrulanıyor...</p><div className="skeleton" aria-hidden="true" /><div className="skeleton" aria-hidden="true" /></>}</main>;
   return children;
 }

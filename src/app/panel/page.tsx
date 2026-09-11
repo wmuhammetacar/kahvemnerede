@@ -10,10 +10,14 @@ import { ConnectionDot } from "@/components/connection-dot";
 import { WAIT_THRESHOLDS, READY_UNDO_WINDOW_MS } from "@/lib/constants";
 import { frontendRequest } from "@/lib/frontend-api";
 import { StaffAccess } from "@/components/staff-access";
+import { RitualLogo } from "@/components/ritual";
+import { CoffeeClock, CoffeeFooter } from "@/components/coffee-details";
+import { PanelNav } from "@/components/panel-nav";
+import { cleanCustomerName, customerNameError, CUSTOMER_NAME_MAX_LENGTH } from "@/lib/customer-name";
 
 interface Order {
   id: string;
-  orderNumber: string;
+  customerName: string;
   status: "WAITING" | "READY";
   createdAt: string;
   readyAt?: string;
@@ -27,14 +31,13 @@ function Panel() {
   const router = useRouter();
   const { toast, show: showToast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [orderNumber, setOrderNumber] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [queueFilter, setQueueFilter] = useState("all");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [elapsed, setElapsed] = useState<Record<string, string>>({});
-  const [waitLevels, setWaitLevels] = useState<
-    Record<string, "normal" | "warning" | "urgent">
-  >({});
+  const [waitLevels, setWaitLevels] = useState<Record<string, "normal" | "warning" | "urgent">>({});
   const [loading, setLoading] = useState(true);
   const [undoOrderId, setUndoOrderId] = useState<string | null>(null);
   const [undoCountdown, setUndoCountdown] = useState(0);
@@ -55,11 +58,7 @@ function Panel() {
     const controller = new AbortController();
     async function load() {
       try {
-        const meRes = await fetch("/api/auth/me", {
-            signal: controller.signal,
-            credentials: "include",
-          });
-
+        const meRes = await fetch("/api/auth/me", { signal: controller.signal, credentials: "include" });
         if (meRes.ok) {
           const meData = await meRes.json();
           setBranchSlug(meData.user?.branchSlug || null);
@@ -89,11 +88,12 @@ function Panel() {
         setLoadError("");
       }
     } catch {
-      if (!controller.signal.aborted) setLoadError("Siparişler yenilenemedi. Tekrar deneyin.");
+      if (!controller.signal.aborted) setLoadError("Siparişler yenilenemedi.");
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
+
   useEffect(() => {
     void refreshOrders();
     return () => refreshRef.current?.abort();
@@ -109,11 +109,7 @@ function Panel() {
       const type = data.type as string;
       const order = data.order as Order | undefined;
       if (type === "ORDER_CREATED" && order) {
-        setOrders((prev) => {
-          if (prev.some((o) => o.id === order.id)) return prev;
-          vibrate(15);
-          return [order, ...prev];
-        });
+        setOrders((prev) => { if (prev.some((o) => o.id === order.id)) return prev; vibrate(15); return [order, ...prev]; });
       } else if (type === "ORDER_UPDATED" && order) {
         setOrders((prev) => [order, ...prev.filter((o) => o.id !== order.id)]);
       } else if (type === "ORDER_COMPLETED" && order) {
@@ -134,9 +130,7 @@ function Panel() {
       const levels: Record<string, "normal" | "warning" | "urgent"> = {};
       for (const order of orders) {
         if (order.status === "WAITING") {
-          const diff = Math.floor(
-            (now - new Date(order.createdAt).getTime()) / 1000
-          );
+          const diff = Math.floor((now - new Date(order.createdAt).getTime()) / 1000);
           const m = Math.floor(diff / 60);
           const s = diff % 60;
           times[order.id] = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
@@ -156,23 +150,10 @@ function Panel() {
     if (!undoOrderId) return;
     setUndoCountdown(Math.ceil(READY_UNDO_WINDOW_MS / 1000));
     undoCountdownRef.current = setInterval(() => {
-      setUndoCountdown((prev) => {
-        if (prev <= 1) {
-          if (undoCountdownRef.current) clearInterval(undoCountdownRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setUndoCountdown((prev) => { if (prev <= 1) { if (undoCountdownRef.current) clearInterval(undoCountdownRef.current); return 0; } return prev - 1; });
     }, 1000);
-    undoTimerRef.current = setTimeout(() => {
-      setUndoOrderId(null);
-      setUndoCountdown(0);
-      if (undoCountdownRef.current) clearInterval(undoCountdownRef.current);
-    }, READY_UNDO_WINDOW_MS);
-    return () => {
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-      if (undoCountdownRef.current) clearInterval(undoCountdownRef.current);
-    };
+    undoTimerRef.current = setTimeout(() => { setUndoOrderId(null); setUndoCountdown(0); if (undoCountdownRef.current) clearInterval(undoCountdownRef.current); }, READY_UNDO_WINDOW_MS);
+    return () => { if (undoTimerRef.current) clearTimeout(undoTimerRef.current); if (undoCountdownRef.current) clearInterval(undoCountdownRef.current); };
   }, [undoOrderId]);
 
   const handleSubmit = useCallback(
@@ -183,10 +164,11 @@ function Panel() {
       if (now - lastSubmitRef.current < 500) return;
       lastSubmitRef.current = now;
       setError("");
-      const trimmed = orderNumber.trim();
-      if (!/^\d{1,10}$/.test(trimmed)) {
+      const trimmed = cleanCustomerName(customerName);
+      const nameError = customerNameError(trimmed);
+      if (nameError) {
         vibrate(20);
-        setError("1 ile 10 hane arasında bir sipariş numarası girin");
+        setError(nameError);
         inputRef.current?.focus();
         return;
       }
@@ -195,25 +177,17 @@ function Panel() {
         const data = await frontendRequest("/api/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ orderNumber: trimmed }),
+          body: JSON.stringify({ customerName: trimmed }),
           credentials: "include",
         });
         revision.current++;
         vibrate([10, 30, 10]);
-        setOrderNumber("");
-        showToast(`Sipariş #${trimmed} eklendi`);
+        setCustomerName("");
+        showToast(`${trimmed} için sipariş eklendi`);
         if (data.order) {
           setOrders((prev) => {
             if (prev.some((o) => o.id === data.order.id)) return prev;
-            return [
-              {
-                id: data.order.id,
-                orderNumber: data.order.orderNumber,
-                status: data.order.status,
-                createdAt: data.order.createdAt,
-              },
-              ...prev,
-            ];
+            return [{ id: data.order.id, customerName: data.order.customerName, status: data.order.status, createdAt: data.order.createdAt }, ...prev];
           });
         }
         inputRef.current?.focus();
@@ -224,7 +198,7 @@ function Panel() {
         setSubmitting(false);
       }
     },
-    [orderNumber, submitting, showToast]
+    [customerName, submitting, showToast]
   );
 
   async function mutateOrder(id: string, action: "ready" | "undo-ready" | "complete") {
@@ -236,9 +210,7 @@ function Panel() {
     try {
       const data = await frontendRequest(`/api/orders/${id}/${action}`, { method: "PATCH" });
       revision.current++;
-      if (data.order) setOrders(prev => data.order.status === "COMPLETED"
-        ? prev.filter(o => o.id !== id)
-        : [data.order, ...prev.filter(o => o.id !== id)]);
+      if (data.order) setOrders(prev => data.order.status === "COMPLETED" ? prev.filter(o => o.id !== id) : [data.order, ...prev.filter(o => o.id !== id)]);
       if (action === "ready") setUndoOrderId(id);
       else if (undoOrderId === id) setUndoOrderId(null);
       vibrate(10);
@@ -259,145 +231,176 @@ function Panel() {
     router.push("/login");
   }
 
-  function waitLevelStyles(level: "normal" | "warning" | "urgent") {
-    if (level === "urgent") return "border-amber-700/50 bg-amber-950/20";
-    if (level === "warning") return "border-amber-800/30 bg-stone-900/60";
-    return "border-stone-800/50 bg-stone-900/60";
-  }
-
-  function waitTimeColor(level: "normal" | "warning" | "urgent") {
-    if (level === "urgent") return "text-amber-400";
-    if (level === "warning") return "text-amber-500/70";
-    return "text-stone-500";
-  }
-
-  const waitingOrders = orders
-    .filter((o) => o.status === "WAITING")
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-
-  const readyOrders = orders
-    .filter((o) => o.status === "READY")
-    .sort((a, b) => new Date(b.readyAt || b.createdAt).getTime() - new Date(a.readyAt || a.createdAt).getTime());
+  const waitingOrders = orders.filter((o) => o.status === "WAITING").sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const readyOrders = orders.filter((o) => o.status === "READY").sort((a, b) => new Date(b.readyAt || b.createdAt).getTime() - new Date(a.readyAt || a.createdAt).getTime());
 
   return (
-    <div className="min-h-dvh bg-stone-950 text-stone-100">
-      <header className="sticky top-0 z-20 border-b border-stone-800/60 bg-stone-950/90 backdrop-blur-sm">
-        <div className="max-w-3xl mx-auto flex flex-wrap gap-2 items-center justify-between px-4 md:px-6 min-h-14 py-2">
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg font-bold tracking-tight text-stone-200">{businessName || "KAHVEM NEREDE"}</h1>
-            <ConnectionDot connected={connected} />
+    <div className="cashier-root">
+      <header className="cashier-header">
+          <RitualLogo compact />
+          <div className="cashier-identity">
+            <h1>{businessName || "Servis"}</h1>
+            <span className="cashier-connection"><ConnectionDot connected={connected} />{connected ? "Bağlı" : "Bağlantı kuruluyor..."}</span>
+          </div>
+          <PanelNav admin={userRole === "ADMIN"} linksOnly />
+          <CoffeeFooter />
+          <div className="cashier-header-actions">
             {branchSlug && (
-              <a
-                href={`/b/${branchSlug}/display`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2 py-1 text-xs text-stone-500 hover:text-stone-300 hover:bg-stone-800/60 rounded transition-colors font-mono"
-              >
-                /{branchSlug}
+              <a href={`/b/${branchSlug}/display`} target="_blank" rel="noopener noreferrer" className="cashier-display-link">
+                Müşteri ekranı ↗
               </a>
             )}
+            <button onClick={handleLogout} className="btn btn-ghost btn-sm">Çıkış</button>
           </div>
-          <nav className="flex items-center gap-0.5" role="navigation" aria-label="Ana menü">
-            <a href="/panel/history" className="px-3 py-1.5 text-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/60 rounded-lg transition-colors tap-target">Geçmiş</a>
-            {userRole === "ADMIN" && (
-              <>
-                <a href="/panel/reports" className="px-3 py-1.5 text-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/60 rounded-lg transition-colors tap-target">Raporlar</a>
-                <a href="/panel/branches" className="px-3 py-1.5 text-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/60 rounded-lg transition-colors tap-target">Şubeler</a>
-                <a href="/panel/staff" className="px-3 py-1.5 text-sm text-stone-400 hover:text-stone-100 rounded-lg tap-target">Personel</a>
-              </>
-            )}
-            <a href="/panel/settings" className="px-3 py-1.5 text-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/60 rounded-lg transition-colors tap-target">Ayarlar</a>
-            <button onClick={handleLogout} className="px-3 py-1.5 text-sm text-stone-500 hover:text-stone-300 hover:bg-stone-800/60 rounded-lg transition-colors tap-target">Çıkış</button>
-          </nav>
-        </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 md:px-6 py-6">
-        {mustChangePassword && <p role="alert"><a href="/change-password">Devam etmek için şifrenizi değiştirin.</a></p>}
-        <form onSubmit={handleSubmit} className="mb-8" aria-label="Sipariş ekleme formu">
-          <label htmlFor="order-input" className="block text-xs font-semibold uppercase tracking-widest text-stone-500 mb-2">Sipariş Numarası</label>
-          <div className="flex gap-3">
-            <input ref={inputRef} id="order-input" type="text" inputMode="numeric" maxLength={10} pattern="[0-9]*" placeholder="184" value={orderNumber} onChange={(e) => { setOrderNumber(e.target.value.replace(/\D/g, "")); setError(""); }} className="flex-1 min-w-0 px-5 py-4 text-3xl font-mono font-bold bg-stone-900/80 border border-stone-800 rounded-xl text-stone-100 placeholder-stone-600 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/50 transition-all" autoFocus autoComplete="off" disabled={submitting} aria-describedby={error ? "order-error" : undefined} aria-invalid={!!error} />
-            <button type="submit" disabled={submitting || !orderNumber.trim()} className="px-8 py-4 text-lg font-bold bg-amber-500 hover:bg-amber-400 disabled:bg-stone-800 disabled:text-stone-600 text-stone-950 rounded-xl transition-all active:scale-[0.97] min-w-[120px] tap-target">
-              {submitting ? <span className="inline-block w-5 h-5 border-2 border-stone-950/30 border-t-stone-950 rounded-full animate-spin" /> : "EKLE"}
-            </button>
+      <main className="service-workspace">
+        <div className="cashier-workspace-heading">
+          <div>
+            <h2>Servis</h2>
+            <p className="coffee-subtitle">Adı soyadı ekle, hazır olduğunda haber ver.</p>
           </div>
-          {error && <p id="order-error" className="mt-2 text-sm text-red-400/90 animate-shake" role="alert">{error}</p>}
-        </form>
-
-        {pending && <p role="status" className="text-sm text-stone-400 mb-3">Sipariş güncelleniyor...</p>}
-        {loadError && <div role="alert" className="text-red-400 mb-4">{loadError} <button onClick={refreshOrders} className="underline">Yenile</button></div>}
-        <fieldset disabled={pending} aria-label="Aktif siparişler" className="disabled:opacity-70">
-          {loading ? (
-            <div className="space-y-2">
-              {[1, 2, 3].map((i) => (<div key={i} className="h-20 bg-stone-900/40 rounded-xl animate-pulse" />))}
-            </div>
-          ) : orders.length === 0 ? (
-            <div className="py-20 text-center animate-fade-in">
-              <div className="text-5xl mb-4 opacity-30">☕</div>
-              <p className="text-stone-600 text-sm">Şu anda aktif sipariş yok</p>
-              <p className="text-stone-700 text-xs mt-1">Yeni sipariş eklemek için yukarıyı kullanın</p>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {readyOrders.length > 0 && (
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-semibold uppercase tracking-widest text-emerald-500/80">HAZIR</h2>
-                    <span className="text-xs text-stone-600 tabular-nums bg-emerald-900/30 px-2 py-0.5 rounded-full">{readyOrders.length}</span>
-                  </div>
-                  <div className="space-y-2">
-                    {readyOrders.map((order, index) => {
-                      const isUndoTarget = undoOrderId === order.id;
-                      return (
-                        <div key={order.id} className="flex flex-wrap gap-3 items-center justify-between p-4 md:p-5 rounded-xl border bg-emerald-950/40 border-emerald-800/40 transition-all animate-slide-up" style={{ animationDelay: `${index * 40}ms` }}>
-                          <div className="flex flex-wrap items-center gap-4 min-w-0">
-                            <span className="text-xl md:text-2xl font-mono font-bold text-emerald-100 shrink-0">#{order.orderNumber}</span>
-                            <span className="text-xs font-semibold uppercase tracking-wide text-emerald-400 shrink-0">Hazır</span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {isUndoTarget && undoCountdown > 0 && (
-                              <button onClick={() => handleUndoReady(order.id)} className="px-4 py-3 min-h-[48px] text-sm font-bold bg-stone-700 hover:bg-stone-600 active:bg-stone-800 text-stone-200 rounded-lg transition-colors active:scale-[0.97] tap-target" aria-label={`Sipariş ${order.orderNumber} geri al`}>
-                                GERİ AL <span className="ml-1.5 text-xs text-stone-400 tabular-nums">{undoCountdown}s</span>
-                              </button>
-                            )}
-                            <button onClick={() => handleComplete(order.id)} className="px-5 py-3 min-h-[48px] text-sm font-bold bg-stone-700 hover:bg-stone-600 active:bg-stone-800 text-stone-200 rounded-lg transition-colors active:scale-[0.97] tap-target" aria-label={`Sipariş ${order.orderNumber} teslim edildi`}>TESLİM EDİLDİ</button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {waitingOrders.length > 0 && (
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-semibold uppercase tracking-widest text-stone-500">HAZIRLANIYOR</h2>
-                    <span className="text-xs text-stone-600 tabular-nums bg-stone-900/60 px-2 py-0.5 rounded-full">{waitingOrders.length}</span>
-                  </div>
-                  <div className="space-y-2">
-                    {waitingOrders.map((order, index) => {
-                      const level = waitLevels[order.id] || "normal";
-                      return (
-                        <div key={order.id} className={`flex flex-wrap gap-3 items-center justify-between p-4 md:p-5 rounded-xl border transition-all animate-slide-up ${waitLevelStyles(level)}`} style={{ animationDelay: `${index * 40}ms` }}>
-                          <div className="flex flex-wrap items-center gap-4 min-w-0">
-                            <span className="text-xl md:text-2xl font-mono font-bold text-stone-100 shrink-0">#{order.orderNumber}</span>
-                            <span className={`text-sm font-mono tabular-nums shrink-0 ${waitTimeColor(level)}`}>{elapsed[order.id] || "00:00"}</span>
-                            <span className="text-xs font-semibold uppercase tracking-wide text-amber-400/80 shrink-0">Hazırlanıyor</span>
-                          </div>
-                          <div className="shrink-0 ml-4">
-                            <button onClick={() => handleReady(order.id)} className="px-6 py-3 min-h-[48px] text-sm font-bold bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-lg transition-colors active:scale-[0.97] tap-target" aria-label={`Sipariş ${order.orderNumber} hazır`}>HAZIR</button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+          <CoffeeClock />
+          <p className="cashier-active-count">{loading ? "Siparişler yükleniyor" : <><strong>{orders.length}</strong> aktif sipariş</>}</p>
+        </div>
+        <section className="service-entry" aria-label="Yeni sipariş">
+          <div className="cashier-entry-heading">
+            <span className="cashier-entry-symbol" aria-hidden="true">+</span>
+            <h2>Yeni sipariş</h2>
+            <p>Müşterinin adıyla başlar.</p>
+          </div>
+          {mustChangePassword && (
+            <p role="alert" style={{ marginBottom: 16, fontSize: 13 }}>
+              <a href="/change-password" style={{ color: "var(--status-danger)" }}>Devam etmek için şifrenizi değiştirin.</a>
+            </p>
           )}
-        </fieldset>
+
+          <form id="cashier-order-form" onSubmit={handleSubmit} aria-label="Sipariş ekleme formu" aria-busy={submitting} className="cashier-command">
+             <label htmlFor="order-input" className="field-label">Müşterinin adı soyadı</label>
+              <input
+                ref={inputRef}
+                id="order-input"
+                type="text"
+                maxLength={CUSTOMER_NAME_MAX_LENGTH}
+                placeholder="Örn. Ayşe Yılmaz"
+                value={customerName}
+                onChange={(e) => { setCustomerName(e.target.value); setError(""); }}
+                className="cashier-order-input cashier-name-input"
+                autoCapitalize="words"
+                spellCheck={false}
+                autoFocus
+                autoComplete="off"
+                readOnly={submitting}
+                aria-describedby={error ? "order-hint order-error" : "order-hint"}
+                aria-invalid={!!error}
+              />
+            <button type="submit" disabled={submitting || !customerName.trim()} className="btn btn-primary">
+              {submitting ? "Ekleniyor..." : "Sipariş Oluştur"}
+            </button>
+            <p id="order-hint" className="cashier-command-hint"><kbd>Enter ↵</kbd> ile kaydet</p>
+            {error && (
+              <p id="order-error" className="cashier-command-error" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+          <div className="cashier-entry-note">
+            <span aria-hidden="true">01 / 02</span>
+            <p>Adı soyadı ekleyin.<br />Hazırlanınca <strong>Hazır</strong> olarak işaretleyin.</p>
+          </div>
+        </section>
+
+        <section id="active-orders" className="queue-area" data-filter={queueFilter}>
+          <div className="coffee-active-heading"><div><h2>Aktif Siparişler</h2><p>Hazırlanan ve bekleyen siparişler</p></div><div className="coffee-queue-filters">{[["all","Tümü",orders.length],["waiting","Hazırlanıyor",waitingOrders.length],["ready","Hazır",readyOrders.length]].map(([value,label,count]) => <button key={value} aria-pressed={queueFilter === value} onClick={() => setQueueFilter(String(value))}>{label} <span>{count}</span></button>)}</div></div>
+          {pending && <p role="status" style={{ fontSize: 13, color: "var(--text-tertiary)", marginBottom: 12 }}>Sipariş güncelleniyor...</p>}
+          {loadError && <div role="alert" style={{ color: "var(--status-danger)", marginBottom: 16, fontSize: 13 }}>{loadError} <button onClick={refreshOrders} style={{ textDecoration: "underline" }}>Yenile</button></div>}
+          <fieldset disabled={pending} aria-label="Aktif siparişler" style={{ border: "none", padding: 0 }}>
+            {loading ? (
+              <div role="status" aria-label="Siparişler yükleniyor" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {[1, 2, 3].map((i) => (<div key={i} style={{ height: 64, background: "var(--surface-soft)", borderRadius: "var(--radius-md)", animation: "pulse-dot 2s ease-in-out infinite" }} />))}
+              </div>
+            ) : orders.length === 0 ? (
+              <div className="service-empty">
+                <h2>Henüz sipariş yok</h2>
+                <p style={{ color: "var(--text-tertiary)", marginTop: 8 }}>Müşterinin adını ve soyadını girip Enter ile ekleyin.</p>
+              </div>
+            ) : (
+              <div className="cashier-queues">
+                  <div className="queue-section queue-section--ready" data-empty={!readyOrders.length}>
+                    <div className="queue-section-header">
+                      <div>
+                      <h2 id="ready-heading" className="queue-section-title" style={{ color: "var(--status-ready)" }}>Hazır</h2>
+                      <p className="queue-section-caption">Teslim noktasında</p>
+                      </div>
+                      <span className="queue-section-count">{readyOrders.length}</span>
+                    </div>
+                    <div className="cashier-queue-scroll" role="region" aria-labelledby="ready-heading" tabIndex={0}>
+                      {readyOrders.length === 0 && <div className="cashier-queue-empty"><span aria-hidden="true">✓</span><p>Hazır sipariş yok.</p><small>Hazırlanan siparişler burada yerini alır.</small></div>}
+                      {readyOrders.map((order) => {
+                        const isUndoTarget = undoOrderId === order.id;
+                        return (
+                          <div key={order.id} className="queue-row queue-row--ready">
+                             <div className="order-customer"><strong>{order.customerName}</strong><time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</time></div>
+                            <div className="order-actions">
+                              {isUndoTarget && undoCountdown > 0 && (
+                                <button onClick={() => handleUndoReady(order.id)} className="btn btn-ghost btn-sm cashier-undo" aria-label={`${order.customerName} siparişini geri al`}>
+                                  Geri al <span className="order-timer">{undoCountdown} sn</span>
+                                </button>
+                              )}
+                              <button onClick={() => handleComplete(order.id)} className="btn btn-ghost btn-sm" aria-label={`${order.customerName} siparişi teslim edildi`}>
+                                  Teslim edildi
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="queue-section queue-section--waiting" data-empty={!waitingOrders.length}>
+                    <div className="queue-section-header">
+                      <div>
+                      <h2 id="waiting-heading" className="queue-section-title">Bekleyen</h2>
+                      <p className="queue-section-caption">En uzun bekleyen önce</p>
+                      </div>
+                      <span className="queue-section-count">{waitingOrders.length}</span>
+                    </div>
+                    <div className="cashier-queue-scroll" role="region" aria-labelledby="waiting-heading" tabIndex={0}>
+                      {waitingOrders.length === 0 && <div className="cashier-queue-empty"><p>Bekleyen sipariş yok.</p><small>Yeni siparişler burada sıraya girer.</small></div>}
+                      {waitingOrders.map((order) => {
+                        const level = waitLevels[order.id] || "normal";
+                        return (
+                          <div
+                            key={order.id}
+                            className={`queue-row ${
+                              level === "urgent" ? "queue-row--urgent" : level === "warning" ? "queue-row--warning" : "queue-row--waiting"
+                            }`}
+                          >
+                             <div className="order-customer"><strong>{order.customerName}</strong><time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</time></div>
+                            <div className="order-meta">
+                              <span
+                                className="order-wait-label"
+                                style={{ color: level === "urgent" ? "var(--status-danger)" : level === "warning" ? "var(--status-waiting)" : "var(--text-tertiary)" }}
+                              >
+                                {level === "urgent" ? "Gecikti" : level === "warning" ? "Uzun bekleme" : "Sırada"}
+                              </span>
+                              <span className="order-timer" style={{ color: level === "urgent" ? "var(--status-danger)" : undefined }}>
+                                {elapsed[order.id] || "00:00"}
+                              </span>
+                            </div>
+                            <div className="order-actions">
+                              <button onClick={() => handleReady(order.id)} className="btn btn-ready btn-sm" aria-label={`${order.customerName} siparişi hazır`}>
+                                Hazır
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+              </div>
+            )}
+          </fieldset>
+        </section>
       </main>
 
       {toast && <Toast message={toast.message} exiting={toast.exiting} />}

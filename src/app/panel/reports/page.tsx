@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { formatDuration } from "@/lib/reports";
 import { StaffAccess } from "@/components/staff-access";
 import { frontendRequest } from "@/lib/frontend-api";
+import { PanelNav } from "@/components/panel-nav";
+import { PageHeading } from "@/components/page-heading";
 
 interface Summary {
   total: number;
@@ -138,43 +140,26 @@ function Reports() {
     : 1;
 
   return (
-    <div className="min-h-dvh bg-stone-950 text-stone-100">
-      <header className="sticky top-0 z-20 border-b border-stone-800/60 bg-stone-950/90 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto flex items-center justify-between px-4 md:px-6 h-14">
-          <h1 className="text-lg font-bold tracking-tight text-stone-200">
-            Raporlar
-          </h1>
-          <div className="flex items-center gap-2">
+    <div className="app-surface">
+      <PanelNav admin />
+      <main className="admin-content space-y-8">
+        <PageHeading section="Servis / Performans" title="Raporlar" description="Sipariş hacmini, hazırlama ve teslim sürelerini inceleyin." actions={
             <button
               onClick={handleExportCsv}
               disabled={loading || !data}
-              className="px-3 py-1.5 text-sm font-medium bg-stone-800 hover:bg-stone-700 disabled:bg-stone-800 disabled:text-stone-600 text-stone-300 rounded-lg transition-colors tap-target"
+              className="btn btn-ghost"
             >
               CSV İndir
             </button>
-            <a
-              href="/panel"
-              className="px-3 py-1.5 text-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/60 rounded-lg transition-colors tap-target"
-            >
-              Geri
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-4 md:px-6 py-6 space-y-6">
+        } />
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex gap-1 bg-stone-900/60 rounded-lg p-1">
+          <div className="segmented-control" role="group" aria-label="Rapor dönemi">
             {RANGE_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 onClick={() => setRange(opt.value)}
-                className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-                  range === opt.value
-                    ? "bg-stone-700 text-stone-100"
-                    : "text-stone-400 hover:text-stone-200"
-                }`}
+                aria-pressed={range === opt.value}
               >
                 {opt.label}
               </button>
@@ -182,9 +167,10 @@ function Reports() {
           </div>
 
           <select
+            aria-label="Rapor şubesi"
             value={branchId}
             onChange={(e) => setBranchId(e.target.value)}
-            className="px-3 py-1.5 text-sm bg-stone-900/80 border border-stone-800 rounded-lg text-stone-200 focus:outline-none focus:ring-1 focus:ring-amber-500/40"
+            className="field-input report-branch"
           >
             <option value="all">Tüm Şubeler</option>
             {branches.map((b) => (
@@ -196,17 +182,17 @@ function Reports() {
         </div>
 
         {error && (
-          <div className="p-3 bg-red-950/50 border border-red-800/50 rounded-xl text-red-300 text-sm">
+          <div role="alert" className="notice notice-danger">
             {error}
           </div>
         )}
 
         {loading && !data && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3" role="status" aria-label="Rapor yükleniyor" aria-busy="true">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="h-24 bg-stone-900/40 rounded-xl animate-pulse"
+                className="h-24 skeleton"
               />
             ))}
           </div>
@@ -215,9 +201,9 @@ function Reports() {
         {data && (
           <>
             {/* Summary Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="report-kpis">
               <SummaryCard
-                label="Bugünkü Sipariş"
+                label={range === "today" ? "Bugünkü Sipariş" : "Dönem Siparişi"}
                 value={String(data.summary.total)}
               />
               <SummaryCard
@@ -253,58 +239,58 @@ function Reports() {
             </div>
 
             {/* Extra metrics row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="p-4 bg-stone-900/40 rounded-xl border border-stone-800/50">
-                <p className="text-xs text-stone-500 uppercase tracking-wider mb-1">
+            <div className="report-secondary">
+              <div>
+                <p className="text-sm text-muted mb-1">
                   Ortalama Toplam Süre
                 </p>
-                <p className="text-xl font-mono font-bold text-stone-100">
+                <p className="text-xl tabular-nums font-semibold">
                   {data.summary.avgTotalMs != null
                     ? formatDuration(data.summary.avgTotalMs)
                     : "-"}
                 </p>
               </div>
-              <div className="p-4 bg-stone-900/40 rounded-xl border border-stone-800/50">
-                <p className="text-xs text-stone-500 uppercase tracking-wider mb-1">
+              <div>
+                <p className="text-sm text-muted mb-1">
                   10 dk+ Hazırlanan
                 </p>
-                <p className="text-xl font-mono font-bold text-stone-100">
+                <p className="text-xl tabular-nums font-semibold">
                   {data.summary.longWaitCount}
                 </p>
               </div>
-              <div className="p-4 bg-stone-900/40 rounded-xl border border-stone-800/50">
-                <p className="text-xs text-stone-500 uppercase tracking-wider mb-1">
+              <div>
+                <p className="text-sm text-muted mb-1">
                   Hazır Bekleyen
                 </p>
-                <p className="text-xl font-mono font-bold text-stone-100">
+                <p className="text-xl tabular-nums font-semibold">
                   {data.summary.ready}
                 </p>
               </div>
             </div>
 
             {/* Hourly Chart */}
-            <section className="p-5 bg-stone-900/40 rounded-xl border border-stone-800/50">
-              <h2 className="text-sm font-semibold uppercase tracking-widest text-stone-500 mb-4">
+            <section className="report-section">
+              <h2>
                 Saatlik Yoğunluk
               </h2>
               <div className="flex items-end gap-1 h-40">
                 {data.hourly.map((h) => (
                   <div
                     key={h.hour}
-                    className="flex-1 flex flex-col items-center justify-end h-full"
+                    className="chart-column"
                   >
                     <div
-                      className="w-full bg-amber-500/60 rounded-t-sm transition-all min-h-[1px]"
+                      className="chart-bar"
+                      role="img"
+                      aria-label={`${String(h.hour).padStart(2, "0")}:00: ${h.count} sipariş`}
                       style={{
                         height: `${(h.count / maxHourly) * 100}%`,
                       }}
                       title={`${String(h.hour).padStart(2, "0")}:00 - ${h.count} sipariş`}
                     />
-                    {h.hour % 3 === 0 && (
-                      <span className="text-[10px] text-stone-600 mt-1">
-                        {String(h.hour).padStart(2, "0")}
-                      </span>
-                    )}
+                    <span className="text-xs text-muted mt-1">
+                      {h.hour % 3 === 0 ? String(h.hour).padStart(2, "0") : ""}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -312,8 +298,8 @@ function Reports() {
 
             {/* Daily Trend */}
             {data.daily.length > 0 && (
-              <section className="p-5 bg-stone-900/40 rounded-xl border border-stone-800/50">
-                <h2 className="text-sm font-semibold uppercase tracking-widest text-stone-500 mb-4">
+              <section className="report-section">
+                <h2>
                   Günlük Trend
                 </h2>
                 <div className="flex items-end gap-1 h-32">
@@ -322,16 +308,18 @@ function Reports() {
                     return (
                       <div
                         key={d.date}
-                        className="flex-1 flex flex-col items-center justify-end h-full"
+                        className="chart-column chart-column-day"
                       >
                         <div
-                          className="w-full bg-emerald-500/60 rounded-t-sm transition-all min-h-[1px]"
+                          className="chart-bar chart-bar-ready"
+                          role="img"
+                          aria-label={`${d.date}: ${d.count} sipariş`}
                           style={{
                             height: `${(d.count / maxDaily) * 100}%`,
                           }}
                           title={`${d.date} - ${d.count} sipariş`}
                         />
-                        <span className="text-[10px] text-stone-600 mt-1 truncate max-w-full">
+                        <span className="text-xs text-muted mt-1 truncate max-w-full">
                           {label}
                         </span>
                       </div>
@@ -343,30 +331,30 @@ function Reports() {
 
             {/* Branch Comparison */}
             {data.branches && data.branches.length > 0 && (
-              <section className="p-5 bg-stone-900/40 rounded-xl border border-stone-800/50">
-                <h2 className="text-sm font-semibold uppercase tracking-widest text-stone-500 mb-4">
+              <section className="report-section">
+                <h2>
                   Şube Karşılaştırma
                 </h2>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="data-table">
                     <thead>
-                      <tr className="border-b border-stone-800/50">
-                        <th className="text-left py-2 px-3 text-stone-500 font-medium">
+                      <tr>
+                        <th className="text-left py-2 px-3">
                           Şube
                         </th>
-                        <th className="text-right py-2 px-3 text-stone-500 font-medium">
+                        <th className="text-right py-2 px-3">
                           Toplam
                         </th>
-                        <th className="text-right py-2 px-3 text-stone-500 font-medium">
+                        <th className="text-right py-2 px-3">
                           Tamamlanan
                         </th>
-                        <th className="text-right py-2 px-3 text-stone-500 font-medium">
+                        <th className="text-right py-2 px-3">
                           Aktif
                         </th>
-                        <th className="text-right py-2 px-3 text-stone-500 font-medium">
+                        <th className="text-right py-2 px-3">
                           Hazır
                         </th>
-                        <th className="text-right py-2 px-3 text-stone-500 font-medium">
+                        <th className="text-right py-2 px-3">
                           Ort. Hazırlama
                         </th>
                       </tr>
@@ -375,24 +363,24 @@ function Reports() {
                       {data.branches.map((b) => (
                         <tr
                           key={b.branchId}
-                          className="border-b border-stone-800/30 last:border-0"
+                          className="last:border-0"
                         >
-                          <td className="py-3 px-3 font-medium text-stone-200">
+                          <td className="py-3 px-3 font-medium">
                             {b.branchName}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-stone-300">
+                          <td className="py-3 px-3 text-right">
                             {b.total}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-stone-300">
+                          <td className="py-3 px-3 text-right">
                             {b.completed}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-stone-300">
+                          <td className="py-3 px-3 text-right">
                             {b.active}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-stone-300">
+                          <td className="py-3 px-3 text-right">
                             {b.ready}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-stone-300">
+                          <td className="py-3 px-3 text-right">
                             {b.avgPreparationMs != null
                               ? formatDuration(b.avgPreparationMs)
                               : "-"}
@@ -406,7 +394,7 @@ function Reports() {
             )}
 
             {data.summary.total === 0 && (
-              <div className="text-center py-12 text-stone-600">
+              <div className="text-center py-12 text-muted">
                 <p className="text-lg mb-1">Bu dönem için veri bulunamadı.</p>
                 <p className="text-sm">Farklı bir tarih aralığı veya şube deneyin.</p>
               </div>
@@ -429,16 +417,12 @@ function SummaryCard({
 }) {
   return (
     <div
-      className={`p-4 rounded-xl border transition-all ${
-        accent
-          ? "bg-amber-950/20 border-amber-800/30"
-          : "bg-stone-900/40 border-stone-800/50"
-      }`}
+      className={accent ? "text-success" : "text-ink"}
     >
-      <p className="text-xs text-stone-500 uppercase tracking-wider mb-1 truncate">
+      <p className="text-sm text-muted mb-2">
         {label}
       </p>
-      <p className="text-2xl font-mono font-bold text-stone-100">{value}</p>
+      <p className="text-2xl tabular-nums font-semibold">{value}</p>
     </div>
   );
 }

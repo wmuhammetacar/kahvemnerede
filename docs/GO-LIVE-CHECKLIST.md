@@ -39,23 +39,23 @@ Real cafe pilot deployment checklist.
 
 - [ ] Counter QR scanned with real phone
 - [ ] Phone opens tracking page (no certificate warning)
-- [ ] Tracking page shows order number input
+- [ ] Tracking page shows the name input
 - [ ] No redirect loops or 404s
 
 ## Live Smoke Test
 
-- [ ] Cashier creates order 9999 via `Number + ENTER`
-- [ ] Customer scans QR → enters 9999 → sees WAITING
+- [ ] Cashier creates order for "Ayşe Yılmaz" via `Name + ENTER`
+- [ ] Customer scans QR → enters "Ayşe Yılmaz" → sees WAITING
 - [ ] Cashier clicks HAZIR → customer sees READY (no refresh)
-- [ ] Display shows 9999
+- [ ] Display shows "Ayşe Yılmaz"
 - [ ] Cashier clicks TESLİM EDİLDİ → customer sees completion
-- [ ] Display removes 9999
-- [ ] History shows 9999
+- [ ] Display removes "Ayşe Yılmaz"
+- [ ] History shows "Ayşe Yılmaz"
 - [ ] Reports show test order
 
 ## Staff Training
 
-- [ ] Cashier shown the 5-step flow (number → ENTER → HAZIR → TESLİM → GERİ AL)
+- [ ] Cashier shown the 5-step flow (name → ENTER → HAZIR → TESLİM → GERİ AL)
 - [ ] Cashier understands GERİ AL (8-second window)
 - [ ] Admin shown panel navigation
 - [ ] Admin knows how to add staff

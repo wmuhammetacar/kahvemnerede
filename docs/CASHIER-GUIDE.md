@@ -3,8 +3,8 @@
 ## Sipariş Ekleme
 
 1. Ödemeyi mevcut kasadan al.
-2. Müşteriye sipariş numarasını söylesin (veya printed receipt ver).
-3. Numarayı **Kahvem Nerede** paneline yaz.
+2. Müşteriye adını ve soyadını sor.
+3. Müşterinin adını ve soyadını **Kahvem Nerede** paneline yaz.
 4. **ENTER** bas.
 
 Sipariş listesinde görünür.
@@ -34,8 +34,7 @@ Sipariş "Hazırlanıyor" durumuna döner.
 
 ## Hata
 
-- "Bu sipariş numarası zaten aktif" → Aynı numara zaten açık.
-- "1 ile 10 hane arasında bir sipariş numarası girin" → Sadece rakam girin.
+- "Adınızı ve soyadınızı aralarında boşluk bırakarak girin." → Ad ve soyad birlikte girilmeli.
 
 ## Unutma
 

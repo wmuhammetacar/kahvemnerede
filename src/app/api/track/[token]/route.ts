@@ -11,8 +11,11 @@ export async function GET(
     const order = await prisma.order.findUnique({
       where: { trackingToken: token, branch: { active: true, business: { active: true } } },
       select: {
-        orderNumber: true,
+        customerName: true,
         status: true,
+        createdAt: true,
+        readyAt: true,
+        branch: { select: { slug: true } },
       },
     });
 
@@ -24,8 +27,11 @@ export async function GET(
     }
 
     return NextResponse.json({
-      orderNumber: order.orderNumber,
+      customerName: order.customerName,
       status: order.status,
+      createdAt: order.createdAt,
+      readyAt: order.readyAt,
+      branchSlug: order.branch.slug,
     });
   } catch {
     return NextResponse.json({ error: "Sunucu hatası" }, { status: 500 });
