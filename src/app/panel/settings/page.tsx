@@ -6,6 +6,8 @@ import { frontendRequest } from "@/lib/frontend-api";
 import { PanelNav } from "@/components/panel-nav";
 import { RitualLogo } from "@/components/ritual";
 import { PageHeading } from "@/components/page-heading";
+import { LoadingState } from "@/components/async-state";
+import Link from "next/link";
 
 interface Business {
   name: string;
@@ -108,10 +110,10 @@ function Settings() {
   return <div className="app-surface">
     <PanelNav admin={user?.role === "ADMIN"} />
     <main className="print:hidden admin-content settings-content space-y-8">
-      <PageHeading section="İşletme / Tercihler" title="Ayarlar" description="Markanızı, şubenizi ve müşterilerinizin takip deneyimini düzenleyin." actions={<a href="/change-password" className="btn btn-ghost">Şifremi değiştir</a>} />
+      <PageHeading section="İşletme / Tercihler" title="Ayarlar" description="Markanızı, şubenizi ve müşterilerinizin takip deneyimini düzenleyin." actions={<Link href="/change-password" className="btn btn-ghost">Şifremi değiştir</Link>} />
       {error && <p role="alert" className="notice notice-danger">{error}</p>}
       {message && <p role="status" className="notice notice-success">{message}</p>}
-      {!user || !business ? <div role="status">{error ? <button onClick={() => window.location.reload()} className={buttonClass}>Tekrar dene</button> : "Ayarlar yükleniyor..."}</div> : <>
+      {!user || !business ? (error ? null : <LoadingState label="Ayarlar yükleniyor" rows={4} />) : <>
         {user.role === "ADMIN" ? <>
           <form onSubmit={e => save(e, "business")} className="settings-section"><fieldset disabled={pending} className="space-y-4">
             <h2 className="font-semibold text-lg">İşletme ve marka</h2>
@@ -129,7 +131,7 @@ function Settings() {
             <button disabled={pending} className={buttonClass}>{pending ? "İşleniyor..." : "İşletme ayarlarını kaydet"}</button>
           </fieldset></form>
           <form onSubmit={e => save(e, "branch")}><fieldset disabled={pending} className="space-y-4"><h2 className="font-semibold text-lg">Şube</h2><label className="block text-sm">Şube adı<input required maxLength={100} value={branchName} onChange={e => setBranchName(e.target.value)} className={inputClass} /></label><button className={buttonClass}>Şube adını kaydet</button></fieldset></form>
-          <a href="/panel/staff" className="text-link">Personeli yönet</a>
+          <Link href="/panel/staff" className="text-link">Personeli yönet</Link>
         </> : <p className="text-muted">{user.business.name} / {user.branchName}. İşletme ayarlarını yalnızca yöneticiler değiştirebilir.</p>}
         <section className="border-t border-line pt-6 space-y-5"><h2 className="text-lg font-semibold">Şube QR kodu ve bağlantıları</h2>
           {!trackUrl ? <p role="alert" className="notice notice-warning">Şube bağlantısı bulunamadı. QR kod oluşturmak için yöneticinize başvurun.</p> : <>
@@ -147,7 +149,7 @@ function Settings() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={business.logoUrl} alt={business.name} width={120} height={64} />
       </> : <RitualLogo />}
-      <h1 className="text-lg font-bold">{user.business.name}</h1><p>{user.branchName}</p><h2 className="text-xl">Kahvenizden haberdar olun.</h2><p>QR kodunu okutun.<br />Kasada verdiğiniz adı ve soyadı girin.</p>
+      <h2 className="text-lg font-bold">{user.business.name}</h2><p>{user.branchName}</p><h3 className="text-xl">Kahvenizden haberdar olun.</h3><p>QR kodunu okutun.<br />Kasada verdiğiniz adı ve soyadı girin.</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=24&data=${encodeURIComponent(trackUrl)}`} alt="Şube takip QR kodu" width={300} height={300} />
       <p className="break-all text-sm">{trackUrl}</p>

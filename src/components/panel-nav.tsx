@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RitualLogo } from "./ritual";
 import { CoffeeFooter } from "./coffee-details";
@@ -14,9 +15,9 @@ export function PanelNav({ admin = false, linksOnly = false }: { admin?: boolean
   const navigation = (
       <nav aria-label="Servis menüsü">
         {links.map(([href, label]) => (
-          <a key={href} href={href} aria-current={pathname === href ? "page" : undefined}>
+          <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>
             {label}
-          </a>
+          </Link>
         ))}
       </nav>
   );

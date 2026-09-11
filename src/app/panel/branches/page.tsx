@@ -6,6 +6,7 @@ import { StaffAccess } from "@/components/staff-access";
 import { frontendRequest } from "@/lib/frontend-api";
 import { PanelNav } from "@/components/panel-nav";
 import { PageHeading } from "@/components/page-heading";
+import { LoadingState } from "@/components/async-state";
 
 interface Branch {
   id: string;
@@ -21,6 +22,7 @@ function Branches() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
@@ -28,7 +30,6 @@ function Branches() {
   const [updating, setUpdating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
-  const [editSlug, setEditSlug] = useState("");
 
   const fetchBranches = useCallback(async () => {
     try {
@@ -51,6 +52,7 @@ function Branches() {
     if (creating) return;
     setCreating(true);
     setError("");
+    setMessage("");
 
     try {
       const data = await frontendRequest("/api/admin/branches", {
@@ -64,6 +66,7 @@ function Branches() {
       setNewSlug("");
       setShowCreate(false);
       setBranches(prev => [...prev, data.branch]);
+      setMessage(`${data.branch.name} şubesi oluşturuldu.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Bağlantı hatası");
     } finally {
@@ -73,17 +76,18 @@ function Branches() {
 
   const handleUpdate = async (id: string) => {
     if (updating) return;
-    setUpdating(true); setError("");
+    setUpdating(true); setError(""); setMessage("");
     try {
       const data = await frontendRequest(`/api/admin/branches/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName.trim(), slug: editSlug.trim() }),
+        body: JSON.stringify({ name: editName.trim() }),
       });
 
       vibrate(10);
       setEditingId(null);
       setBranches(prev => prev.map(b => b.id === id ? data.branch : b));
+      setMessage(`${data.branch.name} şubesi güncellendi.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Bağlantı hatası");
     } finally { setUpdating(false); }
@@ -91,7 +95,7 @@ function Branches() {
 
   const handleToggleActive = async (id: string, currentActive: boolean) => {
     if (updating) return;
-    setUpdating(true); setError("");
+    setUpdating(true); setError(""); setMessage("");
     try {
       const data = await frontendRequest(`/api/admin/branches/${id}`, {
         method: "PATCH",
@@ -101,6 +105,7 @@ function Branches() {
 
       vibrate(10);
       setBranches(prev => prev.map(b => b.id === id ? data.branch : b));
+      setMessage(`${data.branch.name} ${data.branch.active ? "aktifleştirildi" : "devre dışı bırakıldı"}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Bağlantı hatası");
     } finally { setUpdating(false); }
@@ -108,7 +113,7 @@ function Branches() {
 
   if (loading) {
     return (
-      <><PanelNav admin /><main className="admin-content" aria-busy="true"><PageHeading section="İşletme / Lokasyonlar" title="Şubeler" description="Şube adlarını, bağlantılarını ve servis durumunu yönetin." /><p role="status" className="text-muted">Şubeler yükleniyor...</p><div className="skeleton h-24 mt-4" /></main></>
+      <><PanelNav admin /><main className="admin-content" aria-busy="true"><PageHeading section="İşletme / Lokasyonlar" title="Şubeler" description="Şube adlarını, bağlantılarını ve servis durumunu yönetin." /><LoadingState label="Şubeler yükleniyor" rows={3} /></main></>
     );
   }
 
@@ -136,6 +141,7 @@ function Branches() {
           </button>
         </div>
       )}
+      {message && <p role="status" className="notice notice-success mb-4">{message}</p>}
 
       <fieldset disabled={creating || updating} className="disabled:opacity-70">
       {showCreate && (
@@ -224,14 +230,7 @@ function Branches() {
                   onChange={(e) => setEditName(e.target.value)}
                   className="field-input"
                 />
-                <input
-                  aria-label="Şube slug"
-                  maxLength={100}
-                  type="text"
-                  value={editSlug}
-                  onChange={(e) => setEditSlug(e.target.value)}
-                  className="field-input"
-                />
+                <p className="text-sm text-muted">Bağlantı adı: /{branch.slug} · değiştirilemez</p>
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleUpdate(branch.id)}
@@ -260,7 +259,6 @@ function Branches() {
                     onClick={() => {
                       setEditingId(branch.id);
                       setEditName(branch.name);
-                      setEditSlug(branch.slug);
                     }}
                     className="btn btn-ghost btn-sm"
                   >

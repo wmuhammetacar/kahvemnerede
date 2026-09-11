@@ -9,5 +9,5 @@ export function RitualLogo({ compact = false }: { compact?: boolean }) {
 }
 
 export function Gateway({ children }: { children: ReactNode }) {
-  return <main className="gateway"><aside className="gateway-brand"><RitualLogo /><div><p className="eyebrow">SERVICE RITUAL</p><h2>Her fincanın<br />ardında bir ekip.</h2><p>Özenle hazırla. Birlikte sun.</p></div><span className="eyebrow">LUUQ COFFEE ROASTERY</span></aside><section className="gateway-form">{children}</section></main>;
+  return <main className="gateway"><aside className="gateway-brand"><RitualLogo /><div><p className="eyebrow">SERVICE RITUAL</p><p className="gateway-brand-title">Her fincanın<br />ardında bir ekip.</p><p>Özenle hazırla. Birlikte sun.</p></div><span className="eyebrow">LUUQ COFFEE ROASTERY</span></aside><section className="gateway-form">{children}</section></main>;
 }

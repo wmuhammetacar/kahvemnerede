@@ -95,11 +95,11 @@ function BranchDisplay({ slug }: { slug: string }) {
           </div>
         ) : orders.length === 0 ? (
           <div className="display-empty">
-            <h1>
+            <h2>
               Yeni siparişler
               <br />
               hazırlanıyor.
-            </h1>
+            </h2>
             <p>
               Siparişiniz hazır olduğunda adınız burada görünecek.
             </p>

@@ -5,6 +5,7 @@ import { StaffAccess } from "@/components/staff-access";
 import { frontendRequest } from "@/lib/frontend-api";
 import { PanelNav } from "@/components/panel-nav";
 import { PageHeading } from "@/components/page-heading";
+import { LoadingState } from "@/components/async-state";
 
 interface Branch { id: string; name: string; active: boolean }
 interface Staff { id: string; email: string; role: string; active: boolean; mustChangePassword: boolean; branch: { id: string; name: string } }
@@ -59,7 +60,7 @@ function StaffManagement() {
   return <><PanelNav admin /><main className="admin-content admin-split">
     <PageHeading section="İşletme / Ekip" title="Personel" description="Ekibinize hesap açın, şube ve yetki atamalarını yönetin." />
     {error && <p role="alert" className="notice notice-danger">{error}</p>}{message && <p role="status" className="notice notice-success">{message}</p>}
-    {loading ? <p role="status">Personel yükleniyor...</p> : <>
+    {loading ? <LoadingState label="Personel yükleniyor" /> : <>
       <form onSubmit={create}><fieldset disabled={pending} className="space-y-4 border-b border-line pb-6"><h2 className="font-semibold text-lg">Yeni personel</h2>
         <label className="block text-sm">E-posta<input required type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} className={inputClass} /></label>
         <label className="block text-sm">Geçici şifre<input required minLength={8} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} className={inputClass} /><span className="block mt-2 text-muted">En az 8 karakter, büyük harf, küçük harf ve rakam. Güvenli bir kanaldan paylaşın.</span></label>

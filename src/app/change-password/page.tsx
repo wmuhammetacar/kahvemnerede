@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { frontendRequest } from "@/lib/frontend-api";
 import { Gateway } from "@/components/ritual";
+import { LoadingState } from "@/components/async-state";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -55,6 +57,7 @@ export default function ChangePasswordPage() {
 
         <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={pending || !loaded} className="space-y-4" style={{ border: "none", padding: 0 }}>
+            {!loaded && !error ? <LoadingState label="Oturum yükleniyor" rows={2} /> : null}
             <div>
               <label htmlFor="current-pw" className="field-label">Mevcut şifre</label>
               <input id="current-pw" required type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className="field-input" />
@@ -74,7 +77,7 @@ export default function ChangePasswordPage() {
           {error && <p role="alert" className="notice notice-danger">{error}</p>}
         </form>
 
-        {loaded && !required && <a href="/panel/settings" style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 16, display: "block" }}>Ayarlara dön</a>}
+        {loaded && !required && <Link href="/panel/settings" style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 16, display: "block" }}>Ayarlara dön</Link>}
       </div>
     </Gateway>
   );
