@@ -3,7 +3,7 @@ import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { findBranchBySlug } from "@/lib/branch";
 import { formatDisplayName } from "@/lib/customer-name";
-import { consumePublicReadBudget, securityError } from "@/lib/security";
+import { clientIp, consumePublicReadBudget, securityError } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +14,7 @@ export async function GET(
   try {
     const { slug } = await params;
 
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-    await consumePublicReadBudget(ip);
+    await consumePublicReadBudget(clientIp(request));
 
     const branch = await findBranchBySlug(slug);
     if (!branch) {

@@ -4,9 +4,9 @@
 
 1. Copy `.env.production` to `.env` on the production server
 2. Fill in real values (see below)
-3. Run `docker compose up -d`
-4. Run `docker compose exec app npx prisma migrate deploy`
-5. Verify: `curl http://localhost:3080/api/health`
+3. Run `docker compose up -d` — the app container applies pending migrations on start
+4. Verify: `curl http://localhost:3080/api/health` → `{"status":"ok"}`
+5. If migrations were skipped, run `docker compose exec app node node_modules/prisma/build/index.js migrate deploy`
 
 ## Environment Variables
 
@@ -18,13 +18,16 @@
 | `SESSION_SECRET` | Random string, 32+ chars | `openssl rand -base64 48` |
 | `NEXT_PUBLIC_APP_URL` | Public URL (no trailing slash) | `https://takip.yildizkahve.com` |
 | `APP_ORIGIN` | Same-origin check (matches URL origin) | `https://takip.yildizkahve.com` |
+| `UPLOAD_DIR` | Absolute logo path outside `public/` | `/app/uploads` (compose mounts the `uploads` volume) |
 
 ### Optional
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `UPLOAD_DIR` | Logo storage path | `/var/lib/kahvemnerede/uploads` |
 | `POSTGRES_PASSWORD` | Docker postgres password | `kahvem_prod` |
+| `AUTH_SUBJECT_LIMIT` | Per-account login attempts per 15 min | `10` |
+| `AUTH_GLOBAL_LIMIT` | Global login attempts per minute | `100` |
+| `AUTH_IP_LIMIT` | Per-IP login attempts per 15 min | `60` |
 
 ## Domain Setup
 
@@ -137,7 +140,7 @@ deploy:
 
 ```bash
 curl https://takip.yildizkahve.com/api/health
-# Expected: {"status":"ok","db":"ok"}
+# Expected: {"status":"ok"}
 ```
 
 ## Backup

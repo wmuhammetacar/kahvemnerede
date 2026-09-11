@@ -26,7 +26,8 @@ jobs:
       - run: pnpm exec prisma generate
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test:coverage
+      - run: pnpm build
 
   ui:
     name: Isolated UI suite

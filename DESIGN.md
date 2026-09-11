@@ -68,6 +68,6 @@ Preserve Name+Enter, branch QR plus the guest's name, eight-second undo, explici
 
 These run against `scripts/luuq-preview.mjs` using isolated API fixtures. Screenshots are written to `test-results/luuq-ui/`; QR screenshots use an explicitly labelled fixture rather than a real branch QR. These checks validate UI behavior, not live backend integration or a complete accessibility audit.
 
-The suite is split by risk: `pnpm test` runs mocked unit tests with no database, `pnpm test:integration` runs the real-database order and branch tests against a guarded `*_test` database, `pnpm test:ui` runs the isolated browser suite, and `pnpm test:e2e` spins up a disposable database, seeds it, builds and runs the end-to-end flows. `scripts/test-db-guard.ts` refuses production database URLs.
+The suite is split by risk: `pnpm test` runs mocked unit tests with no database, `pnpm test:integration` runs the real-database order and branch tests against a guarded `*_test` database, `pnpm test:ui` runs the isolated browser suite including `tests/ui/a11y.spec.ts` axe scans of nine routes, and `pnpm test:e2e` spins up a disposable database, seeds it, builds and runs the end-to-end flows. `scripts/test-db-guard.ts` refuses production database URLs, and `pnpm test:coverage` enforces the coverage floor.
 
 Earlier brand provenance and task evidence: `docs/GOREV-107.md`.

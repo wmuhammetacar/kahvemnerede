@@ -8,7 +8,7 @@ Run before pilot opening and periodically during operation.
 curl -s http://localhost:3080/api/health
 ```
 
-Expected: `{"status":"ok","db":"ok"}`
+Expected: `{"status":"ok"}`
 
 ## Manual Checklist
 
@@ -54,6 +54,6 @@ curl -s -X POST http://localhost:3080/api/auth/login \
 |---------|--------|
 | App unhealthy | `docker compose restart app` |
 | Postgres unhealthy | `docker compose restart postgres` |
-| Migration pending | `docker compose exec app npx prisma migrate deploy` |
+| Migration pending | Restart the app (`docker compose restart app`); it applies migrations on start |
 | Disk full | Clean old backups, docker images |
 | Login fails | Check SESSION_SECRET, check user exists |

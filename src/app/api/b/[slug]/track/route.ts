@@ -5,6 +5,7 @@ import { trackSchema } from "@/lib/validations";
 import { findBranchBySlug } from "@/lib/branch";
 import { customerNameKey } from "@/lib/customer-name";
 import {
+  clientIp,
   consumePublicLookupBudget,
   readJson,
   securityError,
@@ -17,12 +18,7 @@ export async function POST(
   try {
     const { slug } = await params;
 
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-
-    await consumePublicLookupBudget(ip, slug);
+    await consumePublicLookupBudget(clientIp(request), slug);
 
     const branch = await findBranchBySlug(slug);
     if (!branch) {

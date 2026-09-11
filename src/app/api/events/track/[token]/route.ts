@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { eventBus, acquireTrackStream, releaseTrackStream } from "@/lib/events";
+import { clientIp, consumeStreamConnectBudget, securityError } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,14 @@ export async function GET(
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
+
+  try {
+    await consumeStreamConnectBudget(clientIp(request));
+  } catch (e) {
+    const response = securityError(e);
+    if (response) return response;
+    throw e;
+  }
 
   const order = await prisma.order.findUnique({
     where: { trackingToken: token },

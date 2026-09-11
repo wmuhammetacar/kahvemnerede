@@ -38,7 +38,7 @@ docker compose up -d
 
 ```bash
 curl -s http://localhost:3080/api/health
-# {"status":"ok","db":"ok"}
+# {"status":"ok"}
 ```
 
 ### 5. Migration Uyumluluğu

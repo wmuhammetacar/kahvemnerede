@@ -21,6 +21,16 @@ export class RequestError extends Error {
   }
 }
 
+// Behind a trusted proxy the first X-Forwarded-For entry is the client; direct
+// deployments fall back to the socket address or a shared "unknown" bucket.
+export function clientIp(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
+
 export function securityError(error: unknown): NextResponse | undefined {
   if (error instanceof RequestError) {
     return NextResponse.json({ error: error.message }, {
@@ -134,4 +144,39 @@ export async function consumeAuthBudget(subject: string, scope = "login") {
     });
     if (attempt.count > limit) throw new RequestError(429, "Too many attempts. Try again later.");
   }
+}
+
+// Per-IP login throttle, separate from the per-account bucket, so one host
+// cannot spray many accounts from a single address.
+export async function consumeLoginIpBudget(ip: string) {
+  const seconds = 900;
+  const limit = Number(process.env.AUTH_IP_LIMIT ?? 60);
+  const window = Math.floor(Date.now() / (seconds * 1000));
+  const attempt = await prisma.loginAttempt.upsert({
+    where: { key: `login:ip:${ip}:${window}` },
+    create: {
+      key: `login:ip:${ip}:${window}`,
+      count: 1,
+      expiresAt: new Date((window + 1) * seconds * 1000),
+    },
+    update: { count: { increment: 1 } },
+  });
+  if (attempt.count > limit) throw new RequestError(429, "Too many attempts. Try again later.");
+}
+
+// Bounds unauthenticated SSE connects (tracking streams) per IP.
+export async function consumeStreamConnectBudget(ip: string) {
+  const seconds = 60;
+  const limit = 60;
+  const window = Math.floor(Date.now() / (seconds * 1000));
+  const attempt = await prisma.loginAttempt.upsert({
+    where: { key: `stream:${ip}:${window}` },
+    create: {
+      key: `stream:${ip}:${window}`,
+      count: 1,
+      expiresAt: new Date((window + 1) * seconds * 1000),
+    },
+    update: { count: { increment: 1 } },
+  });
+  if (attempt.count > limit) throw new RequestError(429, "Çok fazla bağlantı. Lütfen kısa süre sonra tekrar deneyin.");
 }

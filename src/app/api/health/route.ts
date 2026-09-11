@@ -3,11 +3,12 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+// Minimal liveness/readiness probe: never discloses database internals.
 export async function GET() {
   try {
-    await prisma.$queryRawUnsafe("SELECT 1");
-    return NextResponse.json({ status: "ok", db: "ok" }, { status: 200 });
+    await prisma.$queryRaw`SELECT 1`;
+    return NextResponse.json({ status: "ok" }, { status: 200 });
   } catch {
-    return NextResponse.json({ status: "degraded", db: "error" }, { status: 503 });
+    return NextResponse.json({ status: "unavailable" }, { status: 503 });
   }
 }

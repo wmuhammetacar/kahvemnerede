@@ -1,19 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { serverError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
-import { consumePublicLookupBudget, securityError } from "@/lib/security";
+import { clientIp, consumePublicLookupBudget, securityError } from "@/lib/security";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-
-    await consumePublicLookupBudget(ip, "branding");
+    await consumePublicLookupBudget(clientIp(request), "branding");
 
     const { slug } = await params;
 

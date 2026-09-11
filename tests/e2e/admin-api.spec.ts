@@ -12,7 +12,7 @@ test.describe("health and auth session", () => {
   test("health endpoint reports database availability", async ({ request }) => {
     const response = await request.get("/api/health");
     expect(response.ok()).toBeTruthy();
-    expect(await response.json()).toMatchObject({ status: "ok", db: "ok" });
+    expect(await response.json()).toEqual({ status: "ok" });
   });
 
   test("logout revokes the session", async ({ request }) => {

@@ -136,8 +136,9 @@ curl http://localhost:3080/api/health
 
 ```bash
 pnpm test              # Birim testleri (mock'lu, veritabanı gerekmez)
+pnpm test:coverage     # Birim testleri + kapsam eşiği
 pnpm test:integration  # Gerçek test DB'si: TEST_DATABASE_URL ile *_test şart
-pnpm test:ui           # İzole, veritabanısız arayüz testleri (önizleme sunucusunu kendi başlatır)
+pnpm test:ui           # İzole arayüz + erişilebilirlik testleri (önizleme sunucusunu kendi başlatır)
 pnpm test:e2e          # İzole uçtan uca: docker test DB + seed + build + Playwright
 pnpm lint              # ESLint
 pnpm typecheck         # TypeScript

@@ -22,7 +22,10 @@ services:
       SESSION_SECRET: "test-session-secret-32-chars-minimum!!"
       APP_ORIGIN: "http://localhost:3099"
       NEXT_PUBLIC_APP_URL: "http://localhost:3099"
+      UPLOAD_DIR: "/app/uploads"
       NODE_ENV: production
+    volumes:
+      - uploads-test:/app/uploads
     depends_on:
       postgres-test:
         condition: service_healthy
@@ -31,4 +34,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-      start_period: 30s
+      start_period: 40s
+
+volumes:
+  uploads-test:

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createSession, destroySession } from "@/lib/auth";
 import { loginSchema } from "@/lib/validations";
 import { verifyPassword } from "@/lib/passwords";
-import { consumeAuthBudget, isSameOrigin, readJson, securityError } from "@/lib/security";
+import { consumeAuthBudget, clientIp, consumeLoginIpBudget, isSameOrigin, readJson, securityError } from "@/lib/security";
 import { pruneAuthData } from "@/lib/maintenance";
 
 export async function POST(request: NextRequest) {
@@ -24,6 +24,7 @@ export async function POST(request: NextRequest) {
 
     const { email, password } = parsed.data;
     await consumeAuthBudget(email);
+    await consumeLoginIpBudget(clientIp(request));
 
     const user = await prisma.user.findUnique({
       where: { email },
